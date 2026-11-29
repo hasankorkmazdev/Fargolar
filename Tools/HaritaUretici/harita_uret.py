@@ -882,8 +882,9 @@ def azgaar_kaynagi(yol, g, log, yer_ayar):
     kiyi_mesafe = ndimage.distance_transform_edt(kara).astype(np.float32)
     tepe_alan = 0.6 + 0.4 * g.fbm(px * 2.2, py * 2.2, 3, kanal=6)
     tepe = g.sirt(px * 7 + 1.3, py * 7 + 4.4, 7, kanal=7)
+    # Çölde tepe az: düz, hafif dalgalı kumluk (açık renkli kumda ışık-gölge kıvrımları çok belli eder)
     tepe_genlik = (agirlik[OVA] * 0.05 + agirlik[ORMAN] * 0.07 + agirlik[AYAZ] * 0.08
-                   + agirlik[COL] * 0.06 + agirlik[DAG] * 0.08) * tepe_alan
+                   + agirlik[COL] * 0.015 + agirlik[DAG] * 0.08) * tepe_alan
     dag = smooth(0.30, 0.52, hz + 0.04 * g.fbm(px * 5, py * 5, 4, kanal=8))
     mx = g.fbm(px * 2, py * 2, 3, kanal=9) * 0.025
     my = g.fbm(px * 2 + 2.2, py * 2 + 6.6, 3, kanal=10) * 0.025
@@ -1468,13 +1469,18 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
     hedef = np.where(karag, np.maximum(hg - 0.02, 0), 0).astype(np.float64)
     z = yukselme_asinma(hedef, karag, yagis, tohum)
     ayrinti = z - ndimage.gaussian_filter(z, 4)
-    engebe = 0.2 + 0.8 * smooth(0.08, 0.5, ndimage.gaussian_filter(hedef, 3))
+    yuksek = smooth(0.08, 0.5, ndimage.gaussian_filter(hedef, 3))
+    engebe = 0.2 + 0.8 * yuksek
+    # Çölde yağış az, akarsu aşınması zayıf: düz çölde oyuk ve kıvrım çok az kalır (açık renkli kumda
+    # ışık-gölge her oluğu belli eder). Çöldeki yüksek yerlerde (tek tük dağ) aşınma ayrıntısı sürer.
+    col_g = ndimage.gaussian_filter(agg[COL], 2)
+    engebe *= 1 - 0.85 * col_g * (1 - yuksek)
     yeni = np.maximum(0.25 * ndimage.gaussian_filter(hedef, 8) + ayrinti * engebe * 0.5, 0)
     yeni *= smooth(0.0, 5.0, ndimage.distance_transform_edt(karag))  # kıyıya yumuşak iniş, yar olmasın
     hg = np.where(karag, 0.02 + yeni, hg).astype(np.float32)
     yeni_b = ndimage.zoom(yeni.astype(np.float32), HYD, order=3)[:BH, :BW]
     h = np.where(kara, 0.02 + np.maximum(yeni_b, 0), h).astype(np.float32)
-    del z, ayrinti, engebe, yeni, yeni_b, hedef
+    del z, ayrinti, engebe, yeni, yeni_b, hedef, yuksek, col_g
     log("Aşınma hazır")
     alici, birikim, _ = hidroloji(hg, karag, yagis, tohum)
     if kaynak["gol"] is None:

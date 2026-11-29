@@ -2,7 +2,7 @@
 
 Karar pencereleri (ava çıkma, teklifler, olaylar) parşömen görünümlü olur: üstte ve altta rulo, ortada eski kâğıt, ahşap butonlar, mum mühür. Yerleşim menüsü, yetenekler gibi paneller bu görünümü kullanmaz.
 
-Şu an oyunda parşömen yerine düz krem renk var; resimler gelince yerine geçecek.
+Kâğıt, rulo ve mühür oyunda. Buton henüz yok (ilk deneme beğenilmedi); gelene kadar düz kahverengi buton çizilir. Bir parça eksikse pencere düz renge döner.
 
 ## Neden Parça Parça
 Karar penceresinin boyu içeriğe göre değişir (metin uzunluğu, seçenek sayısı). Tek parça resim esnetilince bozulur. Bu yüzden parçalar ayrı üretilir ve oyun bunları **9-slice** (dokuz dilim) ile esnetir: köşeler hiç esnemez, kenarlar tek yönde, orta her yönde esner.
@@ -14,7 +14,8 @@ Karar penceresinin boyu içeriğe göre değişir (metin uzunluğu, seçenek say
 ## Nasıl Üretilir
 1. Aşağıdaki komutları Gemini'ye ver. Parçaların birbirine uyması için ilk beğenilen parçayı sonrakilere referans ekle ve sonuna `Match the style, colors and lighting of the attached image.` yaz.
 2. Çıkan resmi `Tools/ArayuzResimleri/kaynak/` klasörüne tablodaki adla koy.
-3. Arka planı silip dilimleyen araç resimler gelince yazılacak.
+3. `python Tools/ArayuzResimleri/arayuz_resmi.py` çalıştır (Pillow, numpy, scipy gerekir). Araç magenta arka planı ve hafif gölgeyi siler, resmi nesnenin sınırından kırpar, `Assets/_Fargolar/Resources/Arayuz/`'a yazar.
+4. Unity'ye geç: resim kendiliğinden içe aktarılır. 9-slice payları (hangi kısmın esneyeceği) `Assets/_Fargolar/Editor/ArayuzResmiAyari.cs`'te; yeni parçanın payı oraya yazılır.
 
 | Parça | Dosya adı |
 |---|---|
@@ -35,8 +36,10 @@ A single rolled-up parchment scroll lying horizontally across the whole width of
 ```
 
 **Buton**
+
+İlk deneme (düz kalas, köşe plakalı demir çerçeve) sandık kapağı gibi durdu: kalın, sade, kalas aralıkları yazının arkasına geliyor. Bu komut ilk öneri resmindeki butona yaklaşır: ince, koyu, tek parça ahşap; iki ucu sivri demir süslü. O resmi referans ekleyip sonuna `Match the button style of the attached image, but leave the plaque completely empty.` yazmak da işe yarar.
 ```
-A single empty medieval button seen straight on: a rectangular dark brown wooden plaque with visible grain, about four times as wide as it is tall, framed by a thin dark iron border with small rivets at the corners. Flat front view, soft even light from the top left, no cast shadow on the background. Completely empty: no text, no letters, no symbols. Around it: a plain flat solid magenta (#FF00FF) background, one perfectly uniform color. No magenta or pink on the plaque. Landscape 16:9.
+A single empty medieval game UI button seen straight on: a slim horizontal plaque of dark, slightly polished walnut wood made of one single board with fine grain running lengthwise, no plank seams. It sits in a narrow forged dark-iron frame. The frame is thin along the top and bottom edges; at the left and right ends it widens into decorative wrought-iron end caps shaped like pointed arrowheads that stick out beyond the wood, each fixed with two small round rivets. The plaque is about five times as wide as it is tall. Soft light from the top left gives the wood a subtle bevel; no cast shadow on the background. Completely empty: no text, no letters, no symbols. Around it: a plain flat solid magenta (#FF00FF) background, one perfectly uniform color. No magenta or pink on the button. Landscape 16:9; the button fills about 80% of the image width.
 ```
 
 **Mühür**

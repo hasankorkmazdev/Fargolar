@@ -23,8 +23,8 @@ namespace Fargolar
         [SerializeField] SettlementType type = SettlementType.Koy;
         [SerializeField] string faction = "Belirlenmedi";
         [SerializeField, TextArea(2, 4)] string description = "";
-        [Tooltip("Tıklamayı yakalayan yarıçap (dünya birimi).")]
-        [SerializeField] float clickRadius = 1.2f;
+        [Tooltip("Tıklamayı yakalayan yarıçap (dünya birimi). 0 = simgenin görünen boyutundan hesaplanır.")]
+        [SerializeField] float clickRadiusOverride;
         [Tooltip("Ziyaret penceresinin üstündeki resim. Yoksa pencere resimsiz açılır.")]
         [SerializeField] Texture2D visitImage;
         [Tooltip("Resim pencereye sığmazsa hangi kısmı görünsün: 0 alt, 0.5 orta, 1 üst.")]
@@ -45,8 +45,31 @@ namespace Fargolar
             _ => "Kale",
         };
 
+        /// <summary>Tıklama yarıçapı (dünya birimi): elle verilmediyse simgenin görünen yarı boyu.</summary>
+        public float ClickRadius { get; private set; }
+
+        void Awake() => ClickRadius = clickRadiusOverride > 0f ? clickRadiusOverride : VisibleRadius();
+
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
+
+        /// <summary>
+        /// Simgenin saydam olmayan kısmının yarı boyu. Sprite ağı (Tight mesh) yalnız görünen pikselleri
+        /// sarar; resim karesindeki boşluklar sayılmaz. Genişlik ve yüksekliğin ortalaması alınır.
+        /// </summary>
+        float VisibleRadius()
+        {
+            var sr = GetComponentInChildren<SpriteRenderer>();
+            if (!sr || !sr.sprite) return 0.5f;
+            Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
+            foreach (var v in sr.sprite.vertices)
+            {
+                min = Vector2.Min(min, v);
+                max = Vector2.Max(max, v);
+            }
+            Vector2 scale = sr.transform.lossyScale;
+            return ((max.x - min.x) * scale.x + (max.y - min.y) * scale.y) * 0.25f;
+        }
 
         /// <summary>Verilen noktaya en yakın yerleşimi döndürür; yakında yoksa null.</summary>
         public static Settlement FindAt(Vector2 world, float extraRadius = 0f)
@@ -56,7 +79,7 @@ namespace Fargolar
             foreach (var s in all)
             {
                 float d = Vector2.Distance(world, s.Position);
-                if (d <= s.clickRadius + extraRadius && d < bestDist)
+                if (d <= s.ClickRadius + extraRadius && d < bestDist)
                 {
                     best = s;
                     bestDist = d;

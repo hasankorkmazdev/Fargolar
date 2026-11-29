@@ -28,8 +28,11 @@ namespace Fargolar
         RectTransform options;
 
         public Settlement Current { get; private set; }
+        /// <summary>"Burada bekle" seçildi: menü açıkken de zaman akar.</summary>
+        public bool Waiting { get; private set; }
 
         protected override float Width => PanelWidth;
+        public override bool PausesTime => !Waiting;
 
         /// <summary>Solda, üst çubuğun altından ekranın altına kadar.</summary>
         protected override void Place(RectTransform rect)
@@ -72,6 +75,11 @@ namespace Fargolar
         public void Show(Settlement settlement)
         {
             if (!settlement) return;
+            if (settlement != Current && Waiting)
+            {
+                Waiting = false;
+                if (IsOpen) Manager.Refresh(this);
+            }
             Current = settlement;
             Open();
             Refresh();
@@ -80,17 +88,36 @@ namespace Fargolar
         protected internal override void OnOpened()
         {
             if (Party.Instance) Party.Instance.StateChanged += OnPartyStateChanged;
+            if (GameTime.Instance) GameTime.Instance.HourPassed += OnHourPassed;
         }
 
         protected internal override void OnClosed()
         {
             if (Party.Instance) Party.Instance.StateChanged -= OnPartyStateChanged;
+            if (GameTime.Instance) GameTime.Instance.HourPassed -= OnHourPassed;
             Current = null;
+            Waiting = false;
         }
 
         void OnDestroy()
         {
             if (Party.Instance) Party.Instance.StateChanged -= OnPartyStateChanged;
+            if (GameTime.Instance) GameTime.Instance.HourPassed -= OnHourPassed;
+        }
+
+        /// <summary>Beklerken depo ve yük değişir; bilgiler saat başı tazelenir.</summary>
+        void OnHourPassed()
+        {
+            if (Waiting) Refresh();
+        }
+
+        void SetWaiting(bool waiting)
+        {
+            if (Waiting == waiting) return;
+            Waiting = waiting;
+            MessageLog.Post(waiting ? $"Bekleniyor: {Current.DisplayName}" : "Beklemeye son verildi.");
+            Manager.Refresh(this); // zaman durdurma yeniden hesaplanır
+            Refresh();
         }
 
         /// <summary>Birlik yola ya da ava çıkınca yerleşimden ayrılmış olur; menü kapanır.</summary>
@@ -151,6 +178,9 @@ namespace Fargolar
                 }, here && village.Food >= 1f);
 
                 AddOption("Ava çık", () => Decisions.StartHunt(p), here && p.CanHunt);
+
+                if (Waiting && here) sb.AppendLine().AppendLine("<i>Köyde bekleniyor; zaman akıyor.</i>");
+                AddOption(Waiting ? "Beklemeyi bırak" : "Burada bekle", () => SetWaiting(!Waiting), here);
             }
             else
             {

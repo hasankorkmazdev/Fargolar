@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace Fargolar
 {
     /// <summary>
-    /// Oyun arayüzü: saat ve hız, birlik paneli, mesaj günlüğü. Arayüz koddan kurulur.
+    /// Oyun arayüzü: saat ve hız, birlik paneli, mesaj günlüğü, sağda HUD panelleri (<see cref="HudPanel"/>).
+    /// Arayüz koddan kurulur.
     /// Pencereler (yerleşim menüsü, yetenekler, karar pencereleri) <see cref="WindowManager"/>'da.
     /// </summary>
     public class Hud : MonoBehaviour
@@ -36,6 +37,9 @@ namespace Fargolar
         public WindowManager Windows { get; private set; }
         public SettlementWindow SettlementWindow { get; private set; }
         public SkillsWindow SkillsWindow { get; private set; }
+        /// <summary>Sağ kenardaki HUD paneli sütunu.</summary>
+        public HudColumn RightColumn { get; private set; }
+        public QuestPanel QuestPanel { get; private set; }
 
         void Awake()
         {
@@ -129,6 +133,10 @@ namespace Fargolar
             UiKit.HLayout(buttonRow.gameObject, 0, 10f).childForceExpandWidth = true;
             huntButton = UiKit.Button(buttonRow, "Avlan", OnHuntButton);
             UiKit.Button(buttonRow, "Yetenekler (K)", () => SkillsWindow.Toggle());
+
+            // Sağ üst: HUD panelleri (görevler; ileride başkaları da alt alta eklenir)
+            RightColumn = HudColumn.Create(transform, "SagSutun", right: true, width: 420f, top: TopBarHeight + Margin, margin: Margin);
+            QuestPanel = RightColumn.Add<QuestPanel>();
 
             // Pencereler en üstte (dev modu kutusu hariç)
             Windows = WindowManager.CreateLayer(transform);

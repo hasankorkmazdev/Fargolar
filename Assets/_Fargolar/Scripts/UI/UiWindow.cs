@@ -33,10 +33,14 @@ namespace Fargolar
         /// <summary>Arka plan. Opak: arkadaki harita yazıları pencerenin arkasından görünmesin.</summary>
         protected virtual Color Background => new Color(UiKit.PanelColor.r, UiKit.PanelColor.g, UiKit.PanelColor.b, 1f);
 
+        /// <summary>Pencerenin arka plan resmi; alt sınıf Build içinde sprite verebilir.</summary>
+        protected Image BackgroundImage { get; private set; }
+
         internal void Setup(WindowManager manager)
         {
             Manager = manager;
-            gameObject.AddComponent<Image>().color = Background;
+            BackgroundImage = gameObject.AddComponent<Image>();
+            BackgroundImage.color = Background;
             UiKit.VLayout(gameObject, 0, 0f);
             Place((RectTransform)transform);
             Build();

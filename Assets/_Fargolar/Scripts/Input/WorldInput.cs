@@ -17,6 +17,9 @@ namespace Fargolar
 
         [Tooltip("Bu kadar pikselden fazla kayan basış sürükleme sayılır.")]
         [SerializeField] float dragThresholdPixels = 12f;
+        [Tooltip("Yerleşim simgesinin çevresinde tıklamayı yine yerleşime sayan pay (ekran pikseli).")]
+        [SerializeField] float mouseTolerancePixels = 6f;
+        [SerializeField] float touchTolerancePixels = 18f;
 
         /// <summary>İmlecin dünyadaki yeri; arayüzün üstündeyse null.</summary>
         public Vector2? HoverWorld { get; private set; }
@@ -121,8 +124,11 @@ namespace Fargolar
             var map = BiomeMap.Instance;
             if (!party || !map) return;
 
-            // Uzaktan bakarken simgeler küçük kalmasın diye tıklama alanını büyüt.
-            var settlement = Settlement.FindAt(world, cam.orthographicSize * 0.03f);
+            // Simgenin çevresinde sabit bir ekran payı: uzaktan bakınca da tıklanır, yakında alan büyümez.
+            // Parmak fareden kaba olduğu için dokunmada pay daha geniş.
+            float tolerancePx = Pointer.current is Touchscreen ? touchTolerancePixels : mouseTolerancePixels;
+            float unitsPerPixel = cam.orthographicSize * 2f / Screen.height;
+            var settlement = Settlement.FindAt(world, tolerancePx * unitsPerPixel);
 
             // Dev modu: Ctrl + tık birliği oraya ışınlar
             var kb = Keyboard.current;

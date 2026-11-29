@@ -66,7 +66,8 @@ Başlangıç erzakı: 175 (25 kişi × 7 gün)
 | Konu | Değer |
 |---|---|
 | Zaman | 1x'te 1 oyun günü = 60 sn. Hızlar 1x / 3x / 8x. Menü açıkken zaman durur. |
-| Pencereler | Yalnız karar pencereleri (örn. ava çıkma) kiplidir: arkası kararır, seçim yapılmadan harita tıklanmaz, görünümü parşömen ([ArayuzResimleri.md](ArayuzResimleri.md)). Yerleşim menüsü solda açılır: ad, resim, küçük yazıyla açıklama, çizgi, altında seçenekler; haritaya tıklamak birliği yola çıkarır. Yetenekler, ticaret gibi pencereler kipli değildir. Esc (mobilde geri) en üsttekini kapatır. |
+| Pencereler | Yalnız karar pencereleri (örn. ava çıkma) kiplidir: arkası kararır, seçim yapılmadan harita tıklanmaz, görünümü parşömen ([ArayuzResimleri.md](ArayuzResimleri.md)). Yerleşim menüsü solda açılır: ad, resim, küçük yazıyla açıklama, çizgi, altında seçenekler; haritaya tıklamak birliği yola çıkarır. Menü açıkken zaman durur; köyde "Burada bekle" seçilirse menü açık kalır ve zaman akar ("Beklemeyi bırak" ya da menüyü kapatmak durdurur). Yetenekler, ticaret gibi pencereler kipli değildir. Esc (mobilde geri) en üsttekini kapatır. |
+| HUD panelleri | Ekranın sağında sürekli duran, hafif saydam paneller; oyunu durdurmaz, başlığa tıklayınca katlanır. İlki Görevler: o anki görevler madde madde, tamamlanan üstü çizili. Görev sistemi henüz yok; şimdilik köyün aşaması ve ihtiyaçları görev olarak görünür. |
 | Birlik | Sencer + 2 adam. 9 erzak taşır (3 gün). Köy deposunda 166 erzak (toplam 175). |
 | Av | Yalnız Hayvan sahasında yapılır. 24-48 saat sürer. Avcı başına günlük domuz şansı araziye göre değişir (en yüksek Ormanlık %35). Meyve yalnız Meyve sahasında toplanır. |
 | Kaynak sahaları | Elle boyanır, rastgele değil. Tükenme yok; şimdilik var/yok (yoğunluk ileride). Ayrıntı: [Kaynaklar.md](Kaynaklar.md) |

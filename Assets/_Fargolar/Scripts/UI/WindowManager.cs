@@ -98,6 +98,12 @@ namespace Fargolar
             Arrange();
         }
 
+        /// <summary>Açık bir pencerenin davranışı (örn. PausesTime) değişince çağrılır.</summary>
+        public void Refresh(UiWindow window)
+        {
+            if (IsOpen(window)) Arrange();
+        }
+
         public void CloseAll()
         {
             foreach (var w in stack.ToArray()) Close(w);

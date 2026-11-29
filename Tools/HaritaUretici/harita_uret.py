@@ -61,6 +61,11 @@ BIOME_RENK = {
     8: (0xF4, 0xA2, 0x61),  # Köprü (nehir yalnız buradan geçilir)
 }
 
+# Görüntüde iklimler arası geçiş: kuşak genişliği (temel çözünürlük pikseli, 25.6 px = 1 birim) ve
+# kuşaktaki lekelilik. Yalnız görüntüyü etkiler; oyun maskesi değişmez.
+GECIS_PIKSEL = 9.0
+GECIS_LEKE = 1.2
+
 # Docs/Harita.svg şekilleri
 KARA = "M70,60 Q200,28 400,45 Q600,30 800,48 L800,600 L58,600 Q30,540 52,480 Q70,420 45,360 Q28,300 55,240 Q75,180 48,130 Q45,85 70,60 Z"
 SEKILLER = [
@@ -1644,6 +1649,13 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
     del h_k
     log("Gölgelendirme hazır")
 
+    # --- Görsel iklim geçişleri. Oyun maskesi ve ağaçlar keskin ağırlıklardan gelir; görüntüde ise
+    # iklimler ~1 birimlik bir kuşakta birbirine karışır. Gürültü kuşağı lekeli yapar (düz bulanıklık değil).
+    gorsel = np.stack([ndimage.gaussian_filter(a, GECIS_PIKSEL, mode="nearest") for a in agirlik])
+    for k in range(5):
+        gorsel[k] *= np.exp(GECIS_LEKE * g.fbm(px * 14 + k * 2.3, py * 14 + k * 4.1, 4, kanal=60 + k))
+    gorsel /= gorsel.sum(axis=0, keepdims=True) + 1e-6
+
     # --- Zemin renkleri (temel çözünürlükte, sonra büyüt)
     n1 = g.fbm(px * 9, py * 9, 4, kanal=15) * 0.5 + 0.5
     n2 = g.fbm(px * 24, py * 24, 3, kanal=16) * 0.5 + 0.5
@@ -1655,8 +1667,8 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
     kar_yama = smooth(0.35, 0.75, n3 + 0.25 * (n2 - 0.5))
     ayaz_r = lerp(tundra_r, renk(206, 210, 214), kar_yama)
     kaya_r = lerp(renk(108, 100, 88), renk(142, 134, 120), n2)
-    zemin = (agirlik[OVA] * ova_r + agirlik[ORMAN] * orman_r + agirlik[COL] * col_r
-             + agirlik[AYAZ] * ayaz_r + agirlik[DAG] * kaya_r)
+    zemin = (gorsel[OVA] * ova_r + gorsel[ORMAN] * orman_r + gorsel[COL] * col_r
+             + gorsel[AYAZ] * ayaz_r + gorsel[DAG] * kaya_r)
     # Ağaç sınırının üstü: çayır ve taşlık; yüksekliğe göre, leke halinde değil
     alp_r = lerp(renk(112, 108, 86), renk(138, 130, 108), n2)
     zemin = lerp(zemin, alp_r, smooth(agac_siniri, kar0, h + 0.15 * kar0 * (n1 - 0.5)) * 0.85)
@@ -1670,8 +1682,9 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
     del zemin, ova_r, orman_r, col_r, ayaz_r, kaya_r, tundra_r
     log("Zemin renkleri hazır")
 
-    ayaz_t = buyut(agirlik[AYAZ])
-    col_t = buyut(agirlik[COL])
+    ayaz_t = buyut(gorsel[AYAZ])
+    col_t = buyut(gorsel[COL])
+    del gorsel
     # çöl kumulları
     kum = np.sin((xxf * 0.8 + yyf * 0.3 + g.fbm(pxf * 6, pyf * 6, 3, kanal=18) * 70) * 0.22)
     zemin_t *= 1 + 0.035 * kum * col_t

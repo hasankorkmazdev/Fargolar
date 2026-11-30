@@ -1,22 +1,17 @@
 using System.Text;
-using TMPro;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
-    /// <summary>Birlik liderinin yetenekleri ve ilerlemesi (K).</summary>
+    /// <summary>Birlik liderinin yetenekleri ve ilerlemesi (K). Yapı UI/Arayuz.uxml'de ("yetenekler").</summary>
     public class SkillsWindow : UiWindow
     {
-        TextMeshProUGUI skillsText;
+        readonly Label list;
 
-        protected override void Build()
+        public SkillsWindow(VisualElement root) : base(root)
         {
-            var content = AddContent();
-            UiKit.Text(content, "Sencer'in yetenekleri", 36f, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            var hint = UiKit.Text(content, "Yetenekler kullandıkça artar.  ·  F3: dev modu (imleçte koordinat)", 22f,
-                TextAlignmentOptions.TopLeft, FontStyles.Italic);
-            hint.color = UiKit.MutedTextColor;
-            skillsText = UiKit.Text(content, "", 24f);
-            UiKit.Button(content, "Kapat", Close);
+            list = root.Need<Label>("yetenekler-liste");
+            root.Need<Button>("yetenekler-kapat").clicked += Close;
         }
 
         protected internal override void OnOpened() => Refresh();
@@ -37,7 +32,7 @@ namespace Fargolar
                 sb.AppendLine($"<b>{SkillInfo.Name(t)}</b>  Sv {level}  <color=#c8b88a>({progress})</color>");
                 sb.AppendLine($"<size=80%><color=#bdb4a2>{SkillInfo.Group(t)} · {SkillInfo.Description(t)}{note}</color></size>");
             }
-            skillsText.text = sb.ToString().TrimEnd();
+            list.text = sb.ToString().TrimEnd();
         }
     }
 }

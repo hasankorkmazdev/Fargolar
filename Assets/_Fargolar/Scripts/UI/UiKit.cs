@@ -1,133 +1,73 @@
-using TMPro;
-using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.UI;
+using System;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
     /// <summary>
-    /// Koddan arayüz kurmak için küçük yardımcılar. Görsel stil belirlenmediği için
-    /// arayüz geçici; stil belirlenince prefab tabanlı arayüze geçilecek.
+    /// UI Toolkit için küçük yardımcılar. Yapı UXML'de (UI/), görünüm USS'te (UI/Tema/) durur; koddan yalnız
+    /// sayısı değişen öğeler (seçenek butonları, liste satırları) kurulur.
     /// </summary>
     public static class UiKit
     {
-        public static readonly Color PanelColor = new Color(0.11f, 0.10f, 0.09f, 0.90f);
-        public static readonly Color ButtonColor = new Color(0.33f, 0.27f, 0.19f, 1f);
-        public static readonly Color ButtonActiveColor = new Color(0.72f, 0.52f, 0.20f, 1f);
-        public static readonly Color TextColor = new Color(0.96f, 0.93f, 0.86f, 1f);
-        public static readonly Color MutedTextColor = new Color(0.78f, 0.74f, 0.66f, 1f);
-
-        public static RectTransform Rect(string name, Transform parent)
+        /// <summary>
+        /// Adı verilen öğeyi bulur; yoksa hangi öğenin eksik olduğunu söyleyerek hata verir
+        /// (Q sessizce null döner, hata çok sonra başka yerde çıkar).
+        /// </summary>
+        public static T Need<T>(this VisualElement root, string name) where T : VisualElement
         {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return (RectTransform)go.transform;
+            return root.Q<T>(name) ?? throw new InvalidOperationException(
+                $"Arayüzde '{name}' adlı {typeof(T).Name} bulunamadı. UXML'deki name= değerini kontrol et.");
         }
 
-        public static RectTransform Panel(string name, Transform parent, Color color, bool raycast = true)
+        public static VisualElement Need(this VisualElement root, string name) => root.Need<VisualElement>(name);
+
+        public static Label Label(VisualElement parent, string text, string className = null)
         {
-            var rt = Rect(name, parent);
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = color;
-            img.raycastTarget = raycast;
-            return rt;
+            var label = new Label(text);
+            if (className != null) label.AddToClassList(className);
+            parent.Add(label);
+            return label;
         }
 
-        public static void Place(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 position, Vector2 size)
+        public static Button Button(VisualElement parent, string text, Action onClick, string className = null)
         {
-            rt.anchorMin = anchorMin;
-            rt.anchorMax = anchorMax;
-            rt.pivot = pivot;
-            rt.anchoredPosition = position;
-            rt.sizeDelta = size;
+            var button = new Button(onClick) { text = text };
+            if (className != null) button.AddToClassList(className);
+            parent.Add(button);
+            return button;
         }
 
-        public static void Stretch(RectTransform rt, float padX = 0f, float padY = 0f)
+        public static void Show(this VisualElement element, bool visible) =>
+            element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+
+        public static bool IsShown(this VisualElement element) =>
+            element.resolvedStyle.display != DisplayStyle.None && element.style.display != DisplayStyle.None;
+
+        /// <summary>
+        /// Şablonu (tek kök öğeli UXML) hedefin sonuna kopyalar ve kopyanın kökünü döner. Instantiate yerine
+        /// CloneTree: araya boyutsuz bir TemplateContainer girmesin.
+        /// </summary>
+        public static VisualElement Clone(VisualTreeAsset template, VisualElement parent)
         {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.offsetMin = new Vector2(padX, padY);
-            rt.offsetMax = new Vector2(-padX, -padY);
+            if (!template) throw new InvalidOperationException("Arayüz şablonu bağlı değil (Kurulum: Her Şeyi Baştan Kur).");
+            int before = parent.childCount;
+            template.CloneTree(parent);
+            if (parent.childCount != before + 1)
+                throw new InvalidOperationException($"{template.name} şablonunun tek kök öğesi olmalı.");
+            return parent[parent.childCount - 1];
         }
 
-        public static TextMeshProUGUI Text(Transform parent, string text, float size,
-            TextAlignmentOptions align = TextAlignmentOptions.TopLeft, FontStyles style = FontStyles.Normal)
+        /// <summary>
+        /// Otomatik test için: butona basılmış gibi. Gerçek olay yolundan geçer ("submit" olayı); olay sıraya
+        /// girdiği için sonuç bir sonraki karede görünür.
+        /// </summary>
+        public static void PressForTest(Button button)
         {
-            var rt = Rect("Metin", parent);
-            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.text = text;
-            t.fontSize = size;
-            t.color = TextColor;
-            t.alignment = align;
-            t.fontStyle = style;
-            t.raycastTarget = false;
-            return t;
-        }
-
-        public static Button Button(Transform parent, string label, UnityAction onClick, float height = 52f, float width = -1f)
-        {
-            var rt = Panel("Buton: " + label, parent, ButtonColor);
-            var btn = rt.gameObject.AddComponent<Button>();
-            btn.targetGraphic = rt.GetComponent<Image>();
-            btn.colors = ColorBlock.defaultColorBlock;
-            btn.onClick.AddListener(onClick);
-
-            var le = rt.gameObject.AddComponent<LayoutElement>();
-            le.minHeight = height;
-            le.preferredHeight = height;
-            if (width > 0f)
+            using (var e = NavigationSubmitEvent.GetPooled())
             {
-                le.minWidth = width;
-                le.preferredWidth = width;
+                e.target = button;
+                button.SendEvent(e);
             }
-            else
-            {
-                le.flexibleWidth = 1f;
-            }
-
-            var t = Text(rt, label, 24f, TextAlignmentOptions.Center);
-            Stretch(t.rectTransform, 8f, 4f);
-            return btn;
-        }
-
-        public static TextMeshProUGUI LabelOf(Button button) => button.GetComponentInChildren<TextMeshProUGUI>();
-
-        public static void SetActiveLook(Button button, bool active)
-        {
-            if (button.targetGraphic is Image img) img.color = active ? ButtonActiveColor : ButtonColor;
-        }
-
-        public static VerticalLayoutGroup VLayout(GameObject go, int padding, float spacing, TextAnchor align = TextAnchor.UpperLeft)
-        {
-            var l = go.AddComponent<VerticalLayoutGroup>();
-            l.padding = new RectOffset(padding, padding, padding, padding);
-            l.spacing = spacing;
-            l.childAlignment = align;
-            l.childControlWidth = true;
-            l.childControlHeight = true;
-            l.childForceExpandWidth = true;
-            l.childForceExpandHeight = false;
-            return l;
-        }
-
-        public static HorizontalLayoutGroup HLayout(GameObject go, int padding, float spacing, TextAnchor align = TextAnchor.MiddleCenter)
-        {
-            var l = go.AddComponent<HorizontalLayoutGroup>();
-            l.padding = new RectOffset(padding, padding, padding, padding);
-            l.spacing = spacing;
-            l.childAlignment = align;
-            l.childControlWidth = true;
-            l.childControlHeight = true;
-            l.childForceExpandWidth = false;
-            l.childForceExpandHeight = false;
-            return l;
-        }
-
-        public static void FitHeight(GameObject go)
-        {
-            var f = go.AddComponent<ContentSizeFitter>();
-            f.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         }
     }
 }

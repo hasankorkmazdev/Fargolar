@@ -3,7 +3,7 @@
 ## Özet
 - **Tür:** Strateji / simülasyon
 - **Görünüm:** 2D, tepeden (top-down)
-- **Motor:** Unity 6 (6000.3), URP 2D
+- **Motor:** Unity 6 (6000.3), URP 2D; arayüz UI Toolkit (UXML + USS)
 - **Platform:** Önce masaüstü (Windows), sonra mobil
 - **Dönem:** Orta çağ
 - **Harita:** Kurgu, şekli Azgaar'da çizildi. Ortada iç deniz, çevresinde ana kara, kuzeyde adalar. Gerçekçi kabartmalı görünüm. Ayaz, Dağlık, Ormanlık, Çöl ve Ova. Ayrıntı: [Harita.md](Harita.md)
@@ -85,7 +85,7 @@ Henüz yok: barınma ve yakacak, ticaret, diplomasi, moral, maaş, kayıt/yükle
 
 ## Açık Kararlar
 - Savaş mekaniği
-- Görsel stil (harita ve yerleşim resimleri tepeden, gerçekçi; yerleşim resimleri yapay zekâyla üretilir; haritadaki yer adları Almendra SC yazı tipiyle; karar pencereleri parşömen. Arayüzün geri kalanı ve karakterler belirlenmedi.)
+- Görsel stil (harita ve yerleşim resimleri tepeden, gerçekçi; yerleşim resimleri yapay zekâyla üretilir; haritadaki yer adları Almendra SC yazı tipiyle; karar pencereleri parşömen, başlıkları FargolarSC; arayüz metinleri LiberationSans. Arayüzün geri kalanının görünümü ve karakterler belirlenmedi.)
 - Tarafların kültürü ve mimarisi (yerleşim resimleri şimdilik yalnız iklime göre farklı)
 - Dönem ayrıntısı (erken mi, geç orta çağ mı)
 - Harita büyüklüğü ve mevsimler. Ayrıntı: [Harita.md](Harita.md)

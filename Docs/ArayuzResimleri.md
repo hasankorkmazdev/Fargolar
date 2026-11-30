@@ -14,8 +14,8 @@ Karar penceresinin boyu içeriğe göre değişir (metin uzunluğu, seçenek say
 ## Nasıl Üretilir
 1. Aşağıdaki komutları Gemini'ye ver. Parçaların birbirine uyması için ilk beğenilen parçayı sonrakilere referans ekle ve sonuna `Match the style, colors and lighting of the attached image.` yaz.
 2. Çıkan resmi `Tools/ArayuzResimleri/kaynak/` klasörüne tablodaki adla koy.
-3. `python Tools/ArayuzResimleri/arayuz_resmi.py` çalıştır (Pillow, numpy, scipy gerekir). Araç magenta arka planı ve hafif gölgeyi siler, resmi nesnenin sınırından kırpar, `Assets/_Fargolar/Resources/Arayuz/`'a yazar.
-4. Unity'ye geç: resim kendiliğinden içe aktarılır. 9-slice payları (hangi kısmın esneyeceği) `Assets/_Fargolar/Editor/ArayuzResmiAyari.cs`'te; yeni parçanın payı oraya yazılır.
+3. `python Tools/ArayuzResimleri/arayuz_resmi.py` çalıştır (Pillow, numpy, scipy gerekir). Araç magenta arka planı ve hafif gölgeyi siler, resmi nesnenin sınırından kırpar, `Assets/_Fargolar/UI/Resimler/`'e yazar.
+4. Unity'ye geç: resim kendiliğinden içe aktarılır. 9-slice payları (hangi kısmın esneyeceği) `Assets/_Fargolar/Editor/ArayuzResmiAyari.cs`'te; yeni parçanın payı oraya yazılır. Resimleri USS kullanır (`Assets/_Fargolar/UI/Tema/Parsomen.uss`).
 
 | Parça | Dosya adı |
 |---|---|

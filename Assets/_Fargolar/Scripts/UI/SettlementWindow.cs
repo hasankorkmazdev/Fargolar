@@ -1,74 +1,37 @@
+using System;
 using System.Text;
-using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
     /// <summary>
     /// Yerleşim menüsü: birlik bir yerleşime girince solda açılır. Yukarıdan aşağı: ad, kenardan kenara resim,
     /// küçük yazıyla açıklama, belirgin bir çizgi ve altında seçenekler. Kipli değil: harita açık kalır,
-    /// haritaya tıklamak birliği yola çıkarır ve menü kapanır.
+    /// haritaya tıklamak birliği yola çıkarır ve menü kapanır. Yapı UI/Arayuz.uxml'de ("yerlesim").
+    /// Resmin boyunu flexbox ayarlar (Ortak.uss: .yerlesim__resim): yazı ve seçeneklerden artan yeri alır.
     /// </summary>
     public class SettlementWindow : UiWindow
     {
-        /// <summary>Panelin genişliği. Hud, sol alttaki birlik panelini bu kadar sağa kaydırır.</summary>
-        public const float PanelWidth = 560f;
-        const float MaxImageHeight = 340f;
-        const float MinImageHeight = 160f;
-        const float DividerThickness = 3f;
-        const int Padding = 24;
-
-        RawImage image;
-        LayoutElement imageLayout;
-        TextMeshProUGUI title;
-        TextMeshProUGUI subtitle;
-        TextMeshProUGUI body;
-        RectTransform options;
+        readonly Label title;
+        readonly VisualElement image;
+        readonly Label subtitle;
+        readonly Label body;
+        readonly VisualElement options;
 
         public Settlement Current { get; private set; }
         /// <summary>"Burada bekle" seçildi: menü açıkken de zaman akar.</summary>
         public bool Waiting { get; private set; }
 
-        protected override float Width => PanelWidth;
         public override bool PausesTime => !Waiting;
 
-        /// <summary>Solda, üst çubuğun altından ekranın altına kadar.</summary>
-        protected override void Place(RectTransform rect)
+        public SettlementWindow(VisualElement root) : base(root)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = new Vector2(PanelWidth, -Hud.TopBarHeight);
-        }
-
-        protected override void Build()
-        {
-            var header = AddContent(Padding, 0f);
-            title = UiKit.Text(header, "", 36f, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-
-            // Resim kenardan kenara: içerik alanına değil, panelin kendisine eklenir
-            image = UiKit.Rect("Resim", transform).gameObject.AddComponent<RawImage>();
-            image.raycastTarget = false;
-            imageLayout = image.gameObject.AddComponent<LayoutElement>();
-
-            var content = AddContent(Padding, 10f);
-            subtitle = UiKit.Text(content, "", 19f, TextAlignmentOptions.TopLeft, FontStyles.Italic);
-            subtitle.color = UiKit.MutedTextColor;
-            body = UiKit.Text(content, "", 20f);
-
-            // Bilgiyi seçeneklerden ayıran belirgin çizgi
-            var line = UiKit.Rect("Cizgi", content);
-            UiKit.VLayout(line.gameObject, 0, 0f).padding = new RectOffset(0, 0, 8, 8);
-            var divider = UiKit.Panel("Cizgi", line, UiKit.ButtonActiveColor, raycast: false);
-            var size = divider.gameObject.AddComponent<LayoutElement>();
-            size.minHeight = DividerThickness;
-            size.preferredHeight = DividerThickness;
-
-            options = UiKit.Rect("Secenekler", content);
-            UiKit.VLayout(options.gameObject, 0, 8f);
+            title = root.Need<Label>("yerlesim-baslik");
+            image = root.Need("yerlesim-resim");
+            subtitle = root.Need<Label>("yerlesim-alt-baslik");
+            body = root.Need<Label>("yerlesim-metin");
+            options = root.Need("yerlesim-secenekler");
         }
 
         /// <summary>Yerleşimi gösterir; menü açıksa içeriği değiştirir.</summary>
@@ -97,12 +60,6 @@ namespace Fargolar
             if (GameTime.Instance) GameTime.Instance.HourPassed -= OnHourPassed;
             Current = null;
             Waiting = false;
-        }
-
-        void OnDestroy()
-        {
-            if (Party.Instance) Party.Instance.StateChanged -= OnPartyStateChanged;
-            if (GameTime.Instance) GameTime.Instance.HourPassed -= OnHourPassed;
         }
 
         /// <summary>Beklerken depo ve yük değişir; bilgiler saat başı tazelenir.</summary>
@@ -136,13 +93,7 @@ namespace Fargolar
             var village = s.GetComponent<Village>();
             title.text = s.DisplayName;
             subtitle.text = $"{s.TypeName} · {s.Faction}";
-
-            for (int i = options.childCount - 1; i >= 0; i--)
-            {
-                var child = options.GetChild(i);
-                child.SetParent(null, false);
-                Destroy(child.gameObject);
-            }
+            options.Clear();
 
             var sb = new StringBuilder();
             sb.AppendLine(s.Description);
@@ -189,50 +140,27 @@ namespace Fargolar
 
             AddOption("Ayrıl", Close, true);
             body.text = sb.ToString().TrimEnd();
-            FitVisitImage(s);
+            ShowVisitImage(s);
         }
 
         /// <summary>
-        /// Yerleşimin resmini adın altına koyar. Menü ekrana sığsın diye resim, yazı ve seçeneklerden
-        /// artan yükseklik kadar olur (MinImageHeight ile MaxImageHeight arası).
+        /// Yerleşimin resmi, en-boy oranı bozulmadan alanı doldurur (background-size: cover), taşan kısım kırpılır.
+        /// VisitImageFocus dikeyde hangi kısmın görüneceğini seçer: 0 alt, 0.5 orta, 1 üst.
         /// </summary>
-        void FitVisitImage(Settlement s)
+        void ShowVisitImage(Settlement s)
         {
             var texture = s.VisitImage;
-            image.gameObject.SetActive(false);
+            image.Show(texture);
             if (!texture) return;
-
-            var rect = (RectTransform)transform;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
-            float free = rect.rect.height - LayoutUtility.GetPreferredHeight(rect);
-            float height = Mathf.Clamp(free, MinImageHeight, MaxImageHeight);
-            imageLayout.minHeight = height;
-            imageLayout.preferredHeight = height;
-            image.texture = texture;
-            image.uvRect = CropUv(texture, PanelWidth / height, s.VisitImageFocus);
-            image.gameObject.SetActive(true);
+            image.style.backgroundImage = new StyleBackground(texture);
+            image.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top,
+                Length.Percent((1f - s.VisitImageFocus) * 100f));
         }
 
-        /// <summary>
-        /// Resmi en-boy oranı bozulmadan alana doldurur, taşan kısmı kırpar.
-        /// focus: dikeyde hangi kısım görünsün (0 alt, 0.5 orta, 1 üst).
-        /// </summary>
-        static Rect CropUv(Texture texture, float targetAspect, float focus)
+        void AddOption(string label, Action action, bool enabled)
         {
-            float aspect = (float)texture.width / texture.height;
-            if (aspect > targetAspect)
-            {
-                float w = targetAspect / aspect;
-                return new Rect((1f - w) * 0.5f, 0f, w, 1f);
-            }
-            float h = aspect / targetAspect;
-            return new Rect(0f, (1f - h) * focus, 1f, h);
-        }
-
-        void AddOption(string label, UnityAction action, bool enabled)
-        {
-            var button = UiKit.Button(options, label, action ?? (() => { }));
-            button.interactable = enabled;
+            var button = UiKit.Button(options, label, action, "yerlesim__secenek");
+            button.SetEnabled(enabled);
         }
     }
 }

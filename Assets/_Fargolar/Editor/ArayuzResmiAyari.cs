@@ -6,13 +6,13 @@ using UnityEngine;
 namespace Fargolar.EditorTools
 {
     /// <summary>
-    /// Resources/Arayuz altındaki resimleri (Tools/ArayuzResimleri/arayuz_resmi.py yazar) arayüz sprite'ı olarak
-    /// içe aktarır ve 9-slice kenar paylarını koyar. Elle ayar gerekmez: resim her eklendiğinde ya da
-    /// değiştiğinde Unity bunu kendiliğinden çalıştırır.
+    /// UI/Resimler altındaki resimleri (Tools/ArayuzResimleri/arayuz_resmi.py yazar) arayüz sprite'ı olarak
+    /// içe aktarır ve 9-slice kenar paylarını koyar; USS'te -unity-slice-* yazılmazsa bu paylar kullanılır.
+    /// Elle ayar gerekmez: resim her eklendiğinde ya da değiştiğinde Unity bunu kendiliğinden çalıştırır.
     /// </summary>
     class ArayuzResmiAyari : AssetPostprocessor
     {
-        const string Folder = "Assets/_Fargolar/Resources/Arayuz/";
+        const string Folder = "Assets/_Fargolar/UI/Resimler/";
 
         /// <summary>
         /// 9-slice kenar payları, resmin genişliğine/yüksekliğine oranla (sol, alt, sağ, üst).

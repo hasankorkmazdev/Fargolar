@@ -1,0 +1,325 @@
+/*
+ * Fargolar arayüzünün ortak görünümü: renkler, yazı tipi, paneller, butonlar.
+ * Tema (Fargolar.tss) bu dosyayı bütün panele uygular; UXML dosyalarında ayrıca <Style> yok.
+ * UI Builder'da önizleme için tema seçiciden Fargolar.tss seçilir.
+ *
+ * Sınıf adları BEM düzeninde (web'deki gibi): blok__öğe--çeşit.
+ * Etiket ve buton kuralları ".arayuz" ile başlar: Unity temasının .unity-label / .unity-button
+ * kurallarından daha özgül (specificity) olsun, sıraya bağlı kalmasın.
+ */
+
+/* ------------------------------------------------------------------ Kök */
+
+.arayuz {
+    --panel: rgba(28, 26, 23, 0.9);
+    --panel-opak: rgb(28, 26, 23);
+    --hud-panel: rgba(18, 15, 13, 0.74);
+    --hud-baslik: rgba(18, 15, 13, 0.88);
+    --gunluk: rgba(0, 0, 0, 0.5);
+    --karartma: rgba(0, 0, 0, 0.55);
+    --dugme: rgb(84, 69, 48);
+    --dugme-ustunde: rgb(100, 83, 58);
+    --dugme-basili: rgb(66, 54, 37);
+    --dugme-pasif: rgba(66, 54, 37, 0.5);
+    --dugme-etkin: rgb(184, 133, 51);
+    --yazi: rgb(245, 237, 219);
+    --yazi-soluk: rgb(199, 189, 168);
+    --cizgi: rgb(184, 133, 51);
+
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    color: var(--yazi);
+    font-size: 24px;
+}
+
+/* Bütün yazılar LiberationSans (uGUI'deki TextMeshPro'nun varsayılanı); parşömen başlığı Parsomen.uss'te ayrı. */
+.arayuz .unity-text-element {
+    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/LiberationSans.ttf?fileID=12800000&guid=e3265ab4bf004d28a9537516768c1c75&type=3#LiberationSans");
+    color: var(--yazi);
+}
+
+.arayuz .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+/* ------------------------------------------------------------------ Buton */
+
+.arayuz .unity-button {
+    height: 52px;
+    margin: 0;
+    padding: 0 8px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--dugme);
+    font-size: 24px;
+    -unity-text-align: middle-center;
+    transition-property: background-color;
+    transition-duration: 0.1s;
+}
+
+.arayuz .unity-button:hover {
+    background-color: var(--dugme-ustunde);
+}
+
+.arayuz .unity-button:active,
+.arayuz .unity-button:hover:active {
+    background-color: var(--dugme-basili);
+}
+
+.arayuz .unity-button:disabled {
+    opacity: 1;
+    background-color: var(--dugme-pasif);
+}
+
+/* ------------------------------------------------------------------ Üst çubuk */
+
+.ust-cubuk {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 64px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    background-color: var(--panel);
+}
+
+.arayuz .ust-cubuk__saat {
+    width: 420px;
+    font-size: 28px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+}
+
+.ust-cubuk__hiz {
+    flex-direction: row;
+}
+
+.arayuz .ust-cubuk__dugme {
+    width: 96px;
+    height: 48px;
+    margin: 0 4px;
+}
+
+.arayuz .ust-cubuk__dugme--etkin {
+    background-color: var(--dugme-etkin);
+}
+
+.arayuz .ust-cubuk__imlec {
+    width: 420px;
+    -unity-text-align: middle-right;
+}
+
+/* ------------------------------------------------------------------ Gövde: sol (yerleşim menüsü, birlik), sağ (HUD) */
+
+/* Üst çubuğun altından ekranın altına; satır: yerleşim menüsü açılınca sol sütun kendiliğinden sağa kayar. */
+.govde {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 64px;
+    bottom: 0;
+    flex-direction: row;
+}
+
+.sol-sutun {
+    width: 620px;
+    margin: 0 0 16px 16px;
+    justify-content: flex-end;
+}
+
+.arayuz .gunluk {
+    background-color: var(--gunluk);
+    padding: 14px;
+    margin-bottom: 12px;
+    font-size: 21px;
+}
+
+.birlik {
+    background-color: var(--panel);
+    padding: 18px;
+}
+
+.arayuz .birlik__baslik {
+    font-size: 28px;
+    -unity-font-style: bold;
+    margin-bottom: 10px;
+}
+
+.arayuz .birlik__metin {
+    font-size: 23px;
+    margin-bottom: 10px;
+}
+
+.satir {
+    flex-direction: row;
+    margin: 0 -5px;
+}
+
+.arayuz .satir__dugme {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 5px;
+}
+
+.sag-sutun {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 420px;
+}
+
+/* ------------------------------------------------------------------ Yerleşim menüsü (solda) */
+
+.yerlesim {
+    width: 560px;
+    flex-shrink: 0;
+    background-color: var(--panel-opak);
+}
+
+.arayuz .yerlesim__baslik {
+    padding: 24px;
+    font-size: 36px;
+    -unity-font-style: bold;
+}
+
+/* Resim kenardan kenara; ad, yazı ve seçeneklerden artan yeri alır (en çok 340, en az 160). */
+.yerlesim__resim {
+    flex-basis: 340px;
+    flex-grow: 0;
+    flex-shrink: 1;
+    min-height: 160px;
+    background-size: cover;
+}
+
+.yerlesim__icerik {
+    padding: 24px;
+    flex-shrink: 0;
+}
+
+.arayuz .yerlesim__alt-baslik {
+    font-size: 19px;
+    -unity-font-style: italic;
+    color: var(--yazi-soluk);
+    margin-bottom: 10px;
+}
+
+.arayuz .yerlesim__metin {
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+/* Bilgiyi seçeneklerden ayıran belirgin çizgi */
+.cizgi {
+    height: 3px;
+    margin: 8px 0 18px 0;
+    background-color: var(--cizgi);
+}
+
+.arayuz .yerlesim__secenek {
+    margin-bottom: 8px;
+}
+
+/* ------------------------------------------------------------------ Pencere katmanı */
+
+.pencereler {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* Kipli pencerenin arkası; yalnız en üstteki kipli pencerenin hemen altında görünür. */
+.karartma {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--karartma);
+}
+
+/* Ortadaki pencereleri ekranın ortasına koyan, tıklanmayan çerçeve. */
+.pencere-cercevesi {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.pencere {
+    background-color: var(--panel-opak);
+}
+
+/* ------------------------------------------------------------------ Yetenekler */
+
+.yetenekler {
+    width: 760px;
+    padding: 28px;
+}
+
+.arayuz .yetenekler__baslik {
+    font-size: 36px;
+    -unity-font-style: bold;
+    margin-bottom: 12px;
+}
+
+.arayuz .yetenekler__ipucu {
+    font-size: 22px;
+    -unity-font-style: italic;
+    color: var(--yazi-soluk);
+    margin-bottom: 12px;
+}
+
+.arayuz .yetenekler__liste {
+    font-size: 24px;
+    margin-bottom: 12px;
+}
+
+/* ------------------------------------------------------------------ HUD panelleri (sağda) */
+
+.hud-panel {
+    background-color: var(--hud-panel);
+    margin-bottom: 10px;
+}
+
+.hud-panel__baslik-satiri {
+    flex-direction: row;
+    padding: 8px 16px;
+    background-color: var(--hud-baslik);
+}
+
+.arayuz .hud-panel__baslik {
+    flex-grow: 1;
+    font-size: 24px;
+    -unity-font-style: bold;
+}
+
+.hud-panel__icerik {
+    padding: 16px;
+}
+
+.arayuz .hud-panel__metin {
+    font-size: 21px;
+}
+
+/* ------------------------------------------------------------------ Dev modu */
+
+.arayuz .dev-imlec {
+    position: absolute;
+    padding: 10px;
+    background-color: rgba(13, 13, 13, 0.95);
+    font-size: 20px;
+    white-space: nowrap;
+}

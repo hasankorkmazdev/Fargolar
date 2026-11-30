@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
-using TMPro;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
@@ -11,7 +11,7 @@ namespace Fargolar
 
         readonly List<ObjectiveGroup> groups = new List<ObjectiveGroup>();
         readonly StringBuilder sb = new StringBuilder();
-        TextMeshProUGUI list;
+        Label list;
 
         protected override void Build()
         {

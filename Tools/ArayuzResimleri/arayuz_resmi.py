@@ -1,7 +1,7 @@
 """Arayüz resimlerini (parşömen, rulo, mühür, buton) oyuna hazırlar.
 
 Kaynak: Tools/ArayuzResimleri/kaynak/<ad>.* (yapay zekâ çıktısı, olduğu gibi; adlar Docs/ArayuzResimleri.md'de).
-Çıktı:  Assets/_Fargolar/Resources/Arayuz/<ad>.png
+Çıktı:  Assets/_Fargolar/UI/Resimler/<ad>.png
 
 Düz magenta arka plan silinir (yerlesim_resmi.py ile aynı yöntem), resim nesnenin sınırlarından kırpılır ve
 gerekirse küçültülür. 9-slice kenar payları Unity'de içe aktarılırken konur (Editor/ArayuzResmiAyari.cs).
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(KOK, "Tools", "YerlesimResimleri"))
 from yerlesim_resmi import anahtarla, kirp, kucult  # noqa: E402
 
 KAYNAK = os.path.join(KOK, "Tools", "ArayuzResimleri", "kaynak")
-CIKTI = os.path.join(KOK, "Assets", "_Fargolar", "Resources", "Arayuz")
+CIKTI = os.path.join(KOK, "Assets", "_Fargolar", "UI", "Resimler")
 
 # Uzun kenar en çok bu kadar piksel: ekranda en büyük görüneceği boydan biraz fazlası.
 BOYUT = {

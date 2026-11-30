@@ -8,7 +8,7 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace Fargolar.EditorTools
@@ -25,6 +25,8 @@ namespace Fargolar.EditorTools
         const string SpriteDir = Root + "/Sprites";
         const string ImageDir = SpriteDir + "/Yerlesim"; // Tools/YerlesimResimleri/yerlesim_resmi.py yazar
         const string FontDir = Root + "/Fonts";
+        const string UiDir = Root + "/UI"; // UI Toolkit: UXML (yapı), Tema/ (USS görünüm), Resimler/
+        const string PanelSettingsPath = UiDir + "/ArayuzPaneli.asset";
         const string PlaceFontAssetPath = FontDir + "/FargolarSC SDF.asset"; // yer adı fontu (hazır varlık, kurulum üretmez)
         const string PlaceLabelMaterialPath = FontDir + "/YerAdiYazisi.mat";
         const string MapLabelMaterialPath = MapDir + "/HaritaYazisi.mat";
@@ -468,22 +470,46 @@ namespace Fargolar.EditorTools
             line.numCornerVertices = 2;
             Set(party, "pathLine", line);
 
-            // Arayüz (içeriği Hud çalışma anında kurar)
-            var canvasGo = new GameObject("Arayuz", typeof(RectTransform));
-            var canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
-            canvasGo.AddComponent<GraphicRaycaster>();
-            canvasGo.AddComponent<Hud>();
+            // Arayüz (UI Toolkit): UIDocument kök UXML'i kurar, Hud öğeleri bulup davranış bağlar.
+            var uiGo = new GameObject("Arayuz");
+            var document = uiGo.AddComponent<UIDocument>();
+            document.panelSettings = ArayuzPaneli();
+            document.visualTreeAsset = LoadUi<VisualTreeAsset>("Arayuz.uxml");
+            var hud = uiGo.AddComponent<Hud>();
+            Set(hud, "dialogTemplate", LoadUi<VisualTreeAsset>("Pencereler/KararPenceresi.uxml"));
+            Set(hud, "hudPanelTemplate", LoadUi<VisualTreeAsset>("Pencereler/HudPaneli.uxml"));
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("[Kurulum] Sahne kuruldu: " + ScenePath);
+        }
+
+        /// <summary>
+        /// Arayüz panelinin ayarları (PanelSettings; uGUI'deki CanvasScaler'ın karşılığı): 1920x1080 referansla
+        /// ölçeklenir, genişlik ve yüksekliğe eşit ağırlık verir; tema UI/Tema/Fargolar.tss. Varlık yoksa üretilir.
+        /// </summary>
+        static PanelSettings ArayuzPaneli()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            if (!settings)
+            {
+                settings = ScriptableObject.CreateInstance<PanelSettings>();
+                AssetDatabase.CreateAsset(settings, PanelSettingsPath);
+            }
+            settings.themeStyleSheet = LoadUi<ThemeStyleSheet>("Tema/Fargolar.tss");
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2Int(1920, 1080);
+            settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            settings.match = 0.5f;
+            EditorUtility.SetDirty(settings);
+            return settings;
+        }
+
+        static T LoadUi<T>(string relativePath) where T : Object
+        {
+            string path = UiDir + "/" + relativePath;
+            return AssetDatabase.LoadAssetAtPath<T>(path) ?? throw new Exception("Arayüz dosyası bulunamadı: " + path);
         }
 
         [MenuItem("Fargolar/Windows Derlemesi Al", priority = 60)]

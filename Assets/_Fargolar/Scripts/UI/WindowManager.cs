@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.EventSystems;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
@@ -9,16 +8,20 @@ namespace Fargolar
     /// Pencereleri yığın olarak yönetir: son açılan en üstte. Kipli (modal) pencere açıkken arkası kararır,
     /// harita girdisi kapanır; zaman durduran bir pencere açık kaldıkça zaman durur.
     /// Esc / geri tuşu ya da karartmaya tıklamak en üstteki pencereyi kapatır (pencere izin veriyorsa).
+    /// Karartma ve ortadaki pencereler UXML'deki pencere katmanındadır ("pencereler").
     /// </summary>
-    public class WindowManager : MonoBehaviour, IPointerClickHandler
+    public class WindowManager
     {
         public static WindowManager Instance { get; private set; }
 
-        static readonly Color DimmerColor = new Color(0f, 0f, 0f, 0.55f);
-
         readonly List<UiWindow> stack = new List<UiWindow>(); // sondaki en üstte
-        RectTransform dimmer;
+        readonly VisualElement dimmer;
         bool holdingPause;
+
+        /// <summary>Karar pencerelerinin eklendiği katman.</summary>
+        public VisualElement Layer { get; }
+        /// <summary>Karar penceresi şablonu (UI/Pencereler/KararPenceresi.uxml).</summary>
+        public VisualTreeAsset DialogTemplate { get; }
 
         public UiWindow Top => stack.Count > 0 ? stack[stack.Count - 1] : null;
         public bool AnyOpen => stack.Count > 0;
@@ -37,36 +40,29 @@ namespace Fargolar
         /// <summary>Bir pencere açılınca, kapanınca ya da öne gelince.</summary>
         public event Action Changed;
 
-        /// <summary>Arayüzün üstüne tüm ekranı kaplayan pencere katmanı kurar.</summary>
-        public static WindowManager CreateLayer(Transform canvas)
-        {
-            var layer = UiKit.Rect("Pencereler", canvas);
-            UiKit.Stretch(layer);
-            return layer.gameObject.AddComponent<WindowManager>();
-        }
-
-        void Awake()
+        public WindowManager(VisualElement layer, VisualElement dimmer, VisualTreeAsset dialogTemplate)
         {
             Instance = this;
-            dimmer = UiKit.Panel("Karartma", transform, DimmerColor);
-            UiKit.Stretch(dimmer);
-            dimmer.gameObject.SetActive(false);
+            Layer = layer;
+            DialogTemplate = dialogTemplate;
+            this.dimmer = dimmer;
+            dimmer.Show(false);
+            // Basıp aynı yerde bırakmak tıklamadır; yalnız karartmanın kendisine yapılanı say.
+            dimmer.RegisterCallback<ClickEvent>(OnDimmerClick);
         }
 
-        void OnDestroy()
+        /// <summary>Arayüz kapanırken: pencereleri kapatır, tuttuğu zaman durdurmasını bırakır.</summary>
+        public void Dispose()
         {
-            if (holdingPause && GameTime.Instance) GameTime.Instance.PopModalPause();
+            CloseAll();
+            SetPause(false);
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Pencereyi kurar; kapalı başlar.</summary>
-        public T Create<T>() where T : UiWindow
+        /// <summary>Pencereyi yöneticiye bağlar; kapalı başlar.</summary>
+        public T Add<T>(T window) where T : UiWindow
         {
-            var go = new GameObject(typeof(T).Name, typeof(RectTransform));
-            go.transform.SetParent(transform, false);
-            var window = go.AddComponent<T>();
-            window.Setup(this);
-            go.SetActive(false);
+            window.Attach(this);
             return window;
         }
 
@@ -75,7 +71,7 @@ namespace Fargolar
         /// <summary>Açar; zaten açıksa öne getirir.</summary>
         public void Open(UiWindow window)
         {
-            if (!window) return;
+            if (window == null) return;
             if (stack.Remove(window))
             {
                 stack.Add(window);
@@ -83,7 +79,7 @@ namespace Fargolar
             else
             {
                 stack.Add(window);
-                window.gameObject.SetActive(true);
+                window.Root.Show(true);
                 window.OnOpened();
             }
             Arrange();
@@ -91,10 +87,10 @@ namespace Fargolar
 
         public void Close(UiWindow window)
         {
-            if (!window || !stack.Remove(window)) return;
-            window.gameObject.SetActive(false);
+            if (window == null || !stack.Remove(window)) return;
+            window.Root.Show(false);
             window.OnClosed();
-            if (window.DestroyOnClose) Destroy(window.gameObject);
+            if (window.DestroyOnClose) window.Root.RemoveFromHierarchy();
             Arrange();
         }
 
@@ -116,18 +112,16 @@ namespace Fargolar
         public bool HandleBack()
         {
             var top = Top;
-            if (!top) return false;
+            if (top == null) return false;
             if (top.CloseOnBack) Close(top);
             return true;
         }
 
-        public void OnPointerClick(PointerEventData eventData)
+        void OnDimmerClick(ClickEvent e)
         {
-            // Pencere içindeki boş yerlere tıklamalar da buraya çıkar; yalnız karartmaya basılıp bırakılanı say.
-            if (eventData.rawPointerPress != dimmer.gameObject) return;
-            if (eventData.pointerCurrentRaycast.gameObject != dimmer.gameObject) return;
+            if (e.target != dimmer) return;
             var target = TopModal();
-            if (target && target.CloseOnOutsideClick) Close(target);
+            if (target != null && target.CloseOnOutsideClick) Close(target);
         }
 
         UiWindow TopModal()
@@ -137,18 +131,22 @@ namespace Fargolar
             return null;
         }
 
-        /// <summary>Görünüm sırasını yığına uydurur, karartmayı en üstteki kipli pencerenin altına koyar.</summary>
+        /// <summary>
+        /// Çizim sırasını yığına uydurur, karartmayı en üstteki kipli pencerenin hemen arkasına koyar.
+        /// Yalnız pencere katmanındaki (üst üste duran) pencerelerin sırası değişir: akış içindeki bir pencerenin
+        /// (soldaki yerleşim menüsü) kardeş sırası flexbox'ta konumunu da belirler, ona dokunulmaz.
+        /// </summary>
         void Arrange()
         {
             var topModal = TopModal();
             bool pause = false;
             foreach (var w in stack)
             {
-                if (w == topModal) dimmer.SetAsLastSibling();
-                w.transform.SetAsLastSibling();
+                if (w.Root.parent == Layer) w.Root.BringToFront();
                 pause |= w.PausesTime;
             }
-            dimmer.gameObject.SetActive(topModal);
+            dimmer.Show(topModal != null);
+            if (topModal != null && topModal.Root.parent == dimmer.parent) dimmer.PlaceBehind(topModal.Root);
             SetPause(pause);
             Changed?.Invoke();
         }

@@ -1,9 +1,10 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace Fargolar
 {
@@ -64,15 +65,17 @@ namespace Fargolar
             // Karar penceresi: ava çıkma. Kipli; seçilmeden harita tıklanmaz.
             Decisions.StartHunt(party);
             var dialog = windows.Top as Dialog;
-            Check(dialog && windows.BlocksWorld, "ava çıkma karar penceresi açılmalı ve haritayı kapatmalı");
+            Check(dialog != null && windows.BlocksWorld, "ava çıkma karar penceresi açılmalı ve haritayı kapatmalı");
             yield return new WaitForSecondsRealtime(0.3f);
             yield return Shot("av_karari");
-            if (dialog)
+            if (dialog != null)
             {
                 dialog.Cancelable = false;
                 windows.HandleBack();
                 Check(windows.Top == dialog, "iptal edilemez karar penceresi Esc ile kapanmamalı");
-                dialog.GetComponentInChildren<Button>().onClick.Invoke(); // ilk seçenek: "Ava çık"
+                dialog.ChooseForTest(0); // ilk seçenek: "Ava çık" (buton olayı sıraya girer, sonraki karede işlenir)
+                yield return null;
+                yield return null;
             }
             Check(party.State == PartyState.Avda, "kabul edince av başlamalı");
             Check(!windows.AnyOpen && !time.IsPaused, "ava çıkınca menü kapanmalı, zaman akmalı");
@@ -214,9 +217,64 @@ namespace Fargolar
             DevMode.TestResourceOverlay(null);
             DevMode.TestAt(null);
 
+            yield return UiChecks(hud, party, village, windows, time);
+
             Check(!windows.AnyOpen && !time.IsPaused, "test sonunda pencere açık ya da zaman durmuş kalmamalı");
             Debug.Log(failures == 0 ? "[OtomatikTest] Bitti." : $"[OtomatikTest] Bitti, {failures} HATA.");
             Application.Quit(failures == 0 ? 0 : 1);
+        }
+
+        /// <summary>
+        /// Arayüz denetimleri: saydam kaplar tıklamayı yutmuyor mu, karar penceresi haritaya tıklamayı engelliyor mu,
+        /// buton pencereyi kapatıyor mu; Türkçe harfler ve telefon oranında görünüm (ekran görüntüsü).
+        /// </summary>
+        IEnumerator UiChecks(Hud hud, Party party, Village village, WindowManager windows, GameTime time)
+        {
+            windows.CloseAll();
+            yield return null;
+            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            Check(!IsOverUi(center), "pencere yokken ekranın ortasında arayüz olmamalı (saydam kaplar tıklamayı yutmamalı)");
+
+            var dialog = Dialog.Show("Ava çık", Decisions.HuntText(party), ("Ava çık", null), ("Vazgeç", null));
+            yield return new WaitForSecondsRealtime(0.3f);
+            Check(IsOverUi(center), "karar penceresi açıkken EventSystem onu görmeli (haritaya tıklama engellenmeli)");
+            Debug.Log("[OtomatikTest] Ekran ortasında: " +
+                string.Join(", ", uiHits.Select(h => $"{(h.gameObject ? h.gameObject.name : "?")} ({h.module?.GetType().Name})")));
+            dialog.ChooseForTest(1); // "Vazgeç"
+            yield return null;
+            yield return null;
+            Check(!windows.AnyOpen && !time.IsPaused, "Vazgeç karar penceresini kapatmalı, zaman akmalı");
+            Check(!IsOverUi(center), "karar penceresi kapanınca tıklama haritaya geçmeli");
+
+            // Türkçe harfler: başlık rulodaki yazı tipiyle (FargolarSC), metin LiberationSans
+            Dialog.Show("Ğğ Şş İi ı Çç Öö Üü",
+                "Türkçe harf denemesi: ağaç, şölen, İğdır, ılık, çömlek, üzüm.\nĞŞİIÇÖÜ ğşiıçöü", ("Tamam", null));
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Shot("turkce_harfler");
+            windows.CloseAll();
+
+            // Telefon oranı (19.5:9, yarı boyda): yerleşim menüsü ve üstünde karar penceresi
+            Screen.SetResolution(1170, 540, FullScreenMode.Windowed);
+            yield return new WaitForSecondsRealtime(1f);
+            hud.SettlementWindow.Show(village.Settlement);
+            Dialog.Show("Ava çık", Decisions.HuntText(party), ("Ava çık", null), ("Vazgeç", null));
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Shot("telefon");
+            windows.CloseAll();
+            Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
+            yield return new WaitForSecondsRealtime(1f);
+        }
+
+        readonly List<RaycastResult> uiHits = new List<RaycastResult>();
+
+        /// <summary>Ekran noktasında arayüz var mı; WorldInput'un haritaya tıklamayı engellerken kullandığı yöntem.</summary>
+        bool IsOverUi(Vector2 screenPos)
+        {
+            var es = EventSystem.current;
+            uiHits.Clear();
+            if (!es) return false;
+            es.RaycastAll(new PointerEventData(es) { position = screenPos }, uiHits);
+            return uiHits.Count > 0;
         }
 
         void Check(bool ok, string what)

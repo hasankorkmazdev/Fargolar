@@ -1,39 +1,43 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
     /// <summary>
-    /// Oyun arayüzü: saat ve hız, birlik paneli, mesaj günlüğü, sağda HUD panelleri (<see cref="HudPanel"/>).
-    /// Arayüz koddan kurulur.
-    /// Pencereler (yerleşim menüsü, yetenekler, karar pencereleri) <see cref="WindowManager"/>'da.
+    /// Oyun arayüzünün denetleyicisi (UI Toolkit). Yapı UI/Arayuz.uxml'de, görünüm UI/Tema/'da; bu sınıf öğeleri
+    /// adlarıyla bulur, verilerle doldurur ve butonlara davranış bağlar: saat ve hız, birlik paneli, mesaj
+    /// günlüğü, sağda HUD panelleri (<see cref="HudPanel"/>). Pencereler (yerleşim menüsü, yetenekler, karar
+    /// pencereleri) <see cref="WindowManager"/>'da. Sahnede UIDocument ile aynı nesnededir (Kurulum kurar).
     /// </summary>
+    [RequireComponent(typeof(UIDocument))]
+    [DefaultExecutionOrder(100)] // UIDocument arayüz ağacını kurduktan sonra çalışsın
     public class Hud : MonoBehaviour
     {
         public static Hud Instance { get; private set; }
 
-        /// <summary>Üst çubuğun yüksekliği; sol paneller bunun altından başlar.</summary>
-        public const float TopBarHeight = 64f;
         const int MaxLogLines = 7;
-        const float Margin = 16f;
 
-        TextMeshProUGUI clockText;
-        TextMeshProUGUI hoverText;
-        TextMeshProUGUI partyTitle;
-        TextMeshProUGUI partyText;
-        TextMeshProUGUI logText;
+        [Tooltip("Karar penceresi şablonu (UI/Pencereler/KararPenceresi.uxml).")]
+        [SerializeField] VisualTreeAsset dialogTemplate;
+        [Tooltip("HUD paneli şablonu (UI/Pencereler/HudPaneli.uxml).")]
+        [SerializeField] VisualTreeAsset hudPanelTemplate;
+
+        Label clockText;
+        Label hoverText;
+        Label partyTitle;
+        Label partyText;
+        Label logText;
         Button[] speedButtons;
         Button huntButton;
-        RectTransform logPanel;
-        RectTransform leftColumn;
 
         readonly List<string> logLines = new List<string>();
         float refreshTimer;
 
+        /// <summary>Arayüzün kök öğesi (UXML'deki "arayuz").</summary>
+        public VisualElement Root { get; private set; }
         public WindowManager Windows { get; private set; }
         public SettlementWindow SettlementWindow { get; private set; }
         public SkillsWindow SkillsWindow { get; private set; }
@@ -51,8 +55,9 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Arayüz girdisi için EventSystem. Koddan eklenen InputSystemUIInputModule
-        /// varsayılan eylemleri (fare, dokunma, klavye) kendisi alır.
+        /// Arayüz girdisi için EventSystem. UI Toolkit paneli de bunun üzerinden tıklama alır; WorldInput aynı
+        /// EventSystem'e "imleç arayüzün üstünde mi" diye sorar. InputSystemUIInputModule varsayılan eylemleri
+        /// (fare, dokunma, klavye) kendisi alır.
         /// </summary>
         static void EnsureEventSystem()
         {
@@ -77,6 +82,7 @@ namespace Fargolar
             MessageLog.Posted -= OnMessage;
             if (Party.Instance) Party.Instance.ArrivedAtSettlement -= SettlementWindow.Show;
             if (GameTime.Instance) GameTime.Instance.Changed -= RefreshSpeedButtons;
+            Windows?.Dispose();
             if (Instance == this) Instance = null;
         }
 
@@ -91,65 +97,40 @@ namespace Fargolar
 
         // ---------------------------------------------------------------- Kurulum
 
+        /// <summary>UXML'deki öğeleri bulur, butonlara davranış bağlar, pencereleri ve panelleri kurar.</summary>
         void Build()
         {
-            // Üst çubuk: saat, hız, imleçteki arazi
-            var top = UiKit.Panel("UstCubuk", transform, UiKit.PanelColor);
-            UiKit.Place(top, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, TopBarHeight));
+            Root = GetComponent<UIDocument>().rootVisualElement.Need("arayuz");
 
-            clockText = UiKit.Text(top, "", 28f, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-            UiKit.Place(clockText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(420f, 0f));
-
-            var speedRow = UiKit.Rect("Hiz", top);
-            UiKit.Place(speedRow, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440f, 0f));
-            UiKit.HLayout(speedRow.gameObject, 6, 8);
-            speedButtons = new Button[4];
-            speedButtons[0] = UiKit.Button(speedRow, "Dur", () => GameTime.Instance.TogglePause(), 48f, 96f);
+            clockText = Root.Need<Label>("saat");
+            hoverText = Root.Need<Label>("imlec");
+            speedButtons = new[]
+            {
+                Root.Need<Button>("hiz-dur"), Root.Need<Button>("hiz-0"), Root.Need<Button>("hiz-1"), Root.Need<Button>("hiz-2"),
+            };
+            speedButtons[0].clicked += () => GameTime.Instance.TogglePause();
             for (int i = 1; i < speedButtons.Length; i++)
             {
                 int index = i - 1;
-                speedButtons[i] = UiKit.Button(speedRow, "", () => GameTime.Instance.SetSpeed(index), 48f, 96f);
+                speedButtons[i].clicked += () => GameTime.Instance.SetSpeed(index);
             }
 
-            hoverText = UiKit.Text(top, "", 24f, TextAlignmentOptions.MidlineRight);
-            UiKit.Place(hoverText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(420f, 0f));
-
-            // Sol alt: mesaj günlüğü ve birlik paneli
-            var column = leftColumn = UiKit.Rect("SolSutun", transform);
-            UiKit.Place(column, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(Margin, Margin), new Vector2(620f, 0f));
-            UiKit.VLayout(column.gameObject, 0, 12f, TextAnchor.LowerLeft);
-            UiKit.FitHeight(column.gameObject);
-
-            logPanel = UiKit.Panel("Gunluk", column, new Color(0f, 0f, 0f, 0.5f), raycast: false);
-            UiKit.VLayout(logPanel.gameObject, 14, 4f);
-            logText = UiKit.Text(logPanel, "", 21f);
-            logPanel.gameObject.SetActive(false);
-
-            var partyPanel = UiKit.Panel("BirlikPaneli", column, UiKit.PanelColor);
-            UiKit.VLayout(partyPanel.gameObject, 18, 10f);
-            partyTitle = UiKit.Text(partyPanel, "", 28f, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            partyText = UiKit.Text(partyPanel, "", 23f);
-            var buttonRow = UiKit.Rect("Butonlar", partyPanel);
-            UiKit.HLayout(buttonRow.gameObject, 0, 10f).childForceExpandWidth = true;
-            huntButton = UiKit.Button(buttonRow, "Avlan", OnHuntButton);
-            UiKit.Button(buttonRow, "Yetenekler (K)", () => SkillsWindow.Toggle());
+            logText = Root.Need<Label>("gunluk");
+            logText.Show(false);
+            partyTitle = Root.Need<Label>("birlik-baslik");
+            partyText = Root.Need<Label>("birlik-metin");
+            huntButton = Root.Need<Button>("avlan");
+            huntButton.clicked += OnHuntButton;
+            Root.Need<Button>("yetenekler-dugmesi").clicked += () => SkillsWindow.Toggle();
 
             // Sağ üst: HUD panelleri (görevler; ileride başkaları da alt alta eklenir)
-            RightColumn = HudColumn.Create(transform, "SagSutun", right: true, width: 420f, top: TopBarHeight + Margin, margin: Margin);
+            RightColumn = new HudColumn(Root.Need("sag-sutun"), hudPanelTemplate);
             QuestPanel = RightColumn.Add<QuestPanel>();
 
-            // Pencereler en üstte (dev modu kutusu hariç)
-            Windows = WindowManager.CreateLayer(transform);
-            SettlementWindow = Windows.Create<SettlementWindow>();
-            SkillsWindow = Windows.Create<SkillsWindow>();
-            Windows.Changed += PlaceLeftColumn;
-        }
-
-        /// <summary>Yerleşim menüsü solda açıkken birlik paneli ve günlük onun sağına kayar.</summary>
-        void PlaceLeftColumn()
-        {
-            float x = SettlementWindow.IsOpen ? SettlementWindow.PanelWidth + Margin : Margin;
-            leftColumn.anchoredPosition = new Vector2(x, Margin);
+            // Pencereler. Yerleşim menüsü sol sütunla aynı satırda: açılınca sol sütun kendiliğinden sağa kayar.
+            Windows = new WindowManager(Root.Need("pencereler"), Root.Need("karartma"), dialogTemplate);
+            SettlementWindow = Windows.Add(new SettlementWindow(Root.Need("yerlesim")));
+            SkillsWindow = Windows.Add(new SkillsWindow(Root.Need("yetenekler-cercevesi")));
         }
 
         // ---------------------------------------------------------------- Yenileme
@@ -183,9 +164,9 @@ namespace Fargolar
                 $"Arazi: {BiomeTable.Name(biome)} · hız %{p.SpeedFactor(biome) * 100f:0}" +
                 (ResourceMap.Instance ? $"\nKaynak: {OrDash(ResourceMap.Instance.Describe(p.transform.position))}" : "");
 
-            UiKit.LabelOf(huntButton).text = p.State == PartyState.Avda ? "Avı bırak" : "Avlan";
+            huntButton.text = p.State == PartyState.Avda ? "Avı bırak" : "Avlan";
             // Av sahası dışında da tıklanır: neden avlanamadığını günlüğe yazar.
-            huntButton.interactable = p.State == PartyState.Avda || p.CanHunt || p.State == PartyState.Bekliyor;
+            huntButton.SetEnabled(p.State == PartyState.Avda || p.CanHunt || p.State == PartyState.Bekliyor);
         }
 
         static string OrDash(string s) => string.IsNullOrEmpty(s) ? "—" : s;
@@ -208,16 +189,18 @@ namespace Fargolar
             var time = GameTime.Instance;
             if (!time) return;
 
-            UiKit.SetActiveLook(speedButtons[0], time.UserPaused);
+            SetActiveLook(speedButtons[0], time.UserPaused);
             for (int i = 1; i < speedButtons.Length; i++)
             {
                 bool exists = i - 1 < time.SpeedCount;
-                speedButtons[i].gameObject.SetActive(exists);
+                speedButtons[i].Show(exists);
                 if (!exists) continue;
-                UiKit.LabelOf(speedButtons[i]).text = time.SpeedLabel(i - 1);
-                UiKit.SetActiveLook(speedButtons[i], !time.UserPaused && time.SpeedIndex == i - 1);
+                speedButtons[i].text = time.SpeedLabel(i - 1);
+                SetActiveLook(speedButtons[i], !time.UserPaused && time.SpeedIndex == i - 1);
             }
         }
+
+        static void SetActiveLook(Button button, bool active) => button.EnableInClassList("ust-cubuk__dugme--etkin", active);
 
         void OnMessage(string message)
         {
@@ -225,7 +208,7 @@ namespace Fargolar
             logLines.Add($"<color=#d9b870>{stamp}</color>  {message}");
             while (logLines.Count > MaxLogLines) logLines.RemoveAt(0);
             logText.text = string.Join("\n", logLines);
-            logPanel.gameObject.SetActive(true);
+            logText.Show(true);
         }
 
         void OnHuntButton()

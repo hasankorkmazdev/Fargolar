@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Fargolar
 {
@@ -12,12 +12,14 @@ namespace Fargolar
     /// --yerlesim ile aynı) ve arazi görünür. C: koordinatı panoya kopyalar ve günlüğe yazar.
     /// Haritada geçilmez yerler kırmızı, geçitler sarı, köprüler mavi görünür. Ctrl + tık birliği ışınlar (WorldInput).
     /// R: kaynak sahalarını sırayla gösterir (Ağaç, Hayvan, ... , kapalı); imleç kutusu oradaki kaynakları da yazar.
+    /// İmleç kutusu UI/Arayuz.uxml'deki "dev-imlec" etiketidir; Hud bu bileşeni kendi nesnesine ekler.
     /// </summary>
     public class DevMode : MonoBehaviour
     {
         public static bool Active { get; private set; }
 
-        static readonly Vector2 CursorOffset = new Vector2(22f, -22f);
+        /// <summary>Kutunun imleçten uzaklığı (arayüz birimi; sağa ve aşağı).</summary>
+        const float CursorOffset = 22f;
         static Vector2? testScreenPos;
         static int resourceOverlay = -1; // -1 = kapalı, yoksa ResourceType
 
@@ -31,27 +33,15 @@ namespace Fargolar
         /// <summary>Otomatik test için: bu kaynağın sahasını göster (null = kapat).</summary>
         public static void TestResourceOverlay(ResourceType? type) => resourceOverlay = type.HasValue ? (int)type.Value : -1;
 
-        RectTransform canvasRect;
-        Canvas canvas;
-        RectTransform box;
-        TextMeshProUGUI text;
+        VisualElement root;
+        Label box;
         string lastLine;
 
         void Awake()
         {
-            canvas = GetComponentInParent<Canvas>();
-            canvasRect = (RectTransform)canvas.transform;
-
-            box = UiKit.Panel("DevImlec", canvasRect, new Color(0.05f, 0.05f, 0.05f, 0.95f), raycast: false);
-            box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f);
-            UiKit.VLayout(box.gameObject, 10, 2f);
-            UiKit.FitHeight(box.gameObject);
-            var fitter = box.gameObject.GetComponent<UnityEngine.UI.ContentSizeFitter>();
-            if (fitter) fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
-            text = UiKit.Text(box, "", 20f);
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            box.SetAsLastSibling();
-            box.gameObject.SetActive(false);
+            root = GetComponent<Hud>().Root;
+            box = root.Need<Label>("dev-imlec");
+            box.Show(false);
 
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dev") >= 0) Active = true;
         }
@@ -82,7 +72,7 @@ namespace Fargolar
                 ? (Vector2)cc.Cam.ScreenToWorldPoint(testScreenPos.Value)
                 : WorldInput.Instance ? WorldInput.Instance.HoverWorld : null;
             bool show = Active && map && screen.HasValue && world.HasValue && map.Contains(world.Value);
-            if (box.gameObject.activeSelf != show) box.gameObject.SetActive(show);
+            box.Show(show);
             if (!show) return;
 
             Vector2 w = world.Value;
@@ -93,7 +83,7 @@ namespace Fargolar
             Biome painted = map.GetMaskBiome(w);
             var inv = CultureInfo.InvariantCulture;
             lastLine = string.Format(inv, "x {0:0.00}  y {1:0.00}  oran {2:0.000},{3:0.000}", w.x, w.y, fx, fy);
-            text.text =
+            box.text =
                 string.Format(inv, "x {0:0.00}   y {1:0.00}\n", w.x, w.y) +
                 string.Format(inv, "oran {0:0.000}, {1:0.000}\n", fx, fy) +
                 $"{BiomeTable.Name(biome)} · hız %{BiomeTable.Speed(biome) * 100f:0}" +
@@ -111,25 +101,21 @@ namespace Fargolar
 
         static string OrDash(string s) => string.IsNullOrEmpty(s) ? "—" : s;
 
+        /// <summary>
+        /// Kutuyu imlecin sağ altına koyar; ekran kenarına yaklaşınca imlecin öbür yanına geçer.
+        /// Ekran koordinatının kökü sol alt, arayüzünki (panel) sol üst: y ters çevrilir.
+        /// </summary>
         void PlaceNear(Vector2 screenPos)
         {
-            Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenPos, cam, out Vector2 local))
-                return;
-
-            // Ekran kenarına yaklaşınca kutu imlecin öbür yanına geçsin
-            Vector2 size = box.rect.size;
-            Rect area = canvasRect.rect;
-            bool flipX = local.x + CursorOffset.x + size.x > area.xMax;
-            bool flipY = local.y + CursorOffset.y - size.y < area.yMin;
-            box.pivot = new Vector2(flipX ? 1f : 0f, flipY ? 0f : 1f);
-            box.anchoredPosition = local + new Vector2(flipX ? -CursorOffset.x : CursorOffset.x,
-                                                       flipY ? -CursorOffset.y : CursorOffset.y);
-        }
-
-        void OnDestroy()
-        {
-            if (box) Destroy(box.gameObject);
+            if (box.panel == null) return;
+            Vector2 local = RuntimePanelUtils.ScreenToPanel(box.panel, new Vector2(screenPos.x, Screen.height - screenPos.y));
+            Rect area = root.worldBound;
+            float width = box.resolvedStyle.width;
+            float height = box.resolvedStyle.height;
+            bool flipX = local.x + CursorOffset + width > area.xMax;
+            bool flipY = local.y + CursorOffset + height > area.yMax;
+            box.style.left = flipX ? local.x - CursorOffset - width : local.x + CursorOffset;
+            box.style.top = flipY ? local.y - CursorOffset - height : local.y + CursorOffset;
         }
     }
 }

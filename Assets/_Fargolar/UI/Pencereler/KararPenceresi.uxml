@@ -1,0 +1,19 @@
+<!--
+    Karar penceresi şablonu (Dialog.cs). Her karar için bir kopyası pencere katmanına eklenir.
+    Görünüm Tema/Parsomen.uss'te. Sıra çizim sırasıdır: kâğıt, rulolar, başlık, mühür.
+-->
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement class="pencere-cercevesi" picking-mode="Ignore">
+        <ui:VisualElement name="parsomen" class="parsomen">
+            <ui:VisualElement class="parsomen__kagit">
+                <ui:Label name="metin" class="parsomen__metin" />
+                <ui:VisualElement name="secenekler" class="parsomen__secenekler" />
+            </ui:VisualElement>
+            <ui:VisualElement class="parsomen__rulo parsomen__rulo--ust" picking-mode="Ignore">
+                <ui:Label name="baslik" class="parsomen__baslik" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="parsomen__rulo parsomen__rulo--alt" picking-mode="Ignore" />
+            <ui:VisualElement class="parsomen__muhur" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

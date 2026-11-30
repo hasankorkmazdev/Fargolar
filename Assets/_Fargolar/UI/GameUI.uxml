@@ -1,0 +1,69 @@
+<!--
+    Fargolar's in-game UI (root screen). Styling in Theme/Common.uss, behaviour in Scripts/UI.
+    Single-instance parts live here; multi-instance ones (modal, HUD panel) are templates under Templates/.
+    picking-mode="Ignore": transparent containers must not swallow clicks; they should reach the map. UI Toolkit
+    picks by layout rectangle, not by what is visible.
+    Order is draw order: later elements are drawn on top.
+-->
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement name="game-ui" class="game-ui" picking-mode="Ignore">
+
+        <ui:VisualElement name="main" class="main" picking-mode="Ignore">
+            <!-- Settlement menu: opens on the left when the party enters a settlement (SettlementWindow.cs) -->
+            <ui:VisualElement name="settlement" class="settlement">
+                <ui:Label name="settlement-title" class="settlement__title" />
+                <ui:VisualElement name="settlement-image" class="settlement__image" picking-mode="Ignore" />
+                <ui:VisualElement class="settlement__content">
+                    <ui:Label name="settlement-subtitle" class="settlement__subtitle" />
+                    <ui:Label name="settlement-text" class="settlement__text" />
+                    <ui:VisualElement class="divider" />
+                    <ui:VisualElement name="settlement-options" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Bottom left: message log and party panel (Hud.cs) -->
+            <ui:VisualElement name="left-column" class="left-column" picking-mode="Ignore">
+                <ui:Label name="log" class="log" picking-mode="Ignore" />
+                <ui:VisualElement name="party" class="party">
+                    <ui:Label name="party-title" class="party__title" />
+                    <ui:Label name="party-text" class="party__text" />
+                    <ui:VisualElement class="row">
+                        <ui:Button name="hunt-button" text="Avlan" class="row__button" />
+                        <ui:Button name="skills-button" text="Yetenekler (K)" class="row__button" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Top right: HUD panels stacked vertically (HudPanel.cs, quests first) -->
+            <ui:VisualElement name="right-column" class="right-column" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Top bar: clock, speed, terrain under the cursor -->
+        <ui:VisualElement name="top-bar" class="top-bar">
+            <ui:Label name="clock" class="top-bar__clock" />
+            <ui:VisualElement class="top-bar__speed">
+                <ui:Button name="speed-pause" text="Dur" class="top-bar__button" />
+                <ui:Button name="speed-0" class="top-bar__button" />
+                <ui:Button name="speed-1" class="top-bar__button" />
+                <ui:Button name="speed-2" class="top-bar__button" />
+            </ui:VisualElement>
+            <ui:Label name="cursor-info" class="top-bar__cursor-info" />
+        </ui:VisualElement>
+
+        <!-- Window layer: backdrop and centred windows (WindowManager.cs). Modals are added here. -->
+        <ui:VisualElement name="windows" class="windows" picking-mode="Ignore">
+            <ui:VisualElement name="backdrop" class="backdrop" />
+            <ui:VisualElement name="skills-frame" class="window-frame" picking-mode="Ignore">
+                <ui:VisualElement name="skills" class="window skills">
+                    <ui:Label text="Sencer'in yetenekleri" class="skills__title" />
+                    <ui:Label text="Yetenekler kullandıkça artar.  ·  F3: dev modu (imleçte koordinat)" class="skills__hint" />
+                    <ui:Label name="skills-list" class="skills__list" />
+                    <ui:Button name="skills-close" text="Kapat" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Dev mode (F3): coordinate box next to the cursor (DevMode.cs) -->
+        <ui:Label name="dev-cursor" class="dev-cursor" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

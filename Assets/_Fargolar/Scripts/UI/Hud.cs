@@ -7,22 +7,22 @@ using UnityEngine.UIElements;
 namespace Fargolar
 {
     /// <summary>
-    /// Oyun arayüzünün denetleyicisi (UI Toolkit). Yapı UI/Arayuz.uxml'de, görünüm UI/Tema/'da; bu sınıf öğeleri
-    /// adlarıyla bulur, verilerle doldurur ve butonlara davranış bağlar: saat ve hız, birlik paneli, mesaj
-    /// günlüğü, sağda HUD panelleri (<see cref="HudPanel"/>). Pencereler (yerleşim menüsü, yetenekler, karar
-    /// pencereleri) <see cref="WindowManager"/>'da. Sahnede UIDocument ile aynı nesnededir (Kurulum kurar).
+    /// Controller of the game UI (UI Toolkit). Structure lives in UI/GameUI.uxml, styling in UI/Theme/; this class
+    /// finds elements by name, fills them with data and wires up button behaviour: clock and speed, party panel,
+    /// message log, HUD panels on the right (<see cref="HudPanel"/>). Windows (settlement menu, skills, modals)
+    /// live in <see cref="WindowManager"/>. In the scene it sits on the same object as the UIDocument (built by ProjectSetup).
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
-    [DefaultExecutionOrder(100)] // UIDocument arayüz ağacını kurduktan sonra çalışsın
+    [DefaultExecutionOrder(100)] // run after UIDocument has built the visual tree
     public class Hud : MonoBehaviour
     {
         public static Hud Instance { get; private set; }
 
         const int MaxLogLines = 7;
 
-        [Tooltip("Karar penceresi şablonu (UI/Pencereler/KararPenceresi.uxml).")]
-        [SerializeField] VisualTreeAsset dialogTemplate;
-        [Tooltip("HUD paneli şablonu (UI/Pencereler/HudPaneli.uxml).")]
+        [Tooltip("Modal template (UI/Templates/Modal.uxml).")]
+        [SerializeField] VisualTreeAsset modalTemplate;
+        [Tooltip("HUD panel template (UI/Templates/HudPanel.uxml).")]
         [SerializeField] VisualTreeAsset hudPanelTemplate;
 
         Label clockText;
@@ -36,12 +36,12 @@ namespace Fargolar
         readonly List<string> logLines = new List<string>();
         float refreshTimer;
 
-        /// <summary>Arayüzün kök öğesi (UXML'deki "arayuz").</summary>
+        /// <summary>Root element of the UI ("game-ui" in the UXML).</summary>
         public VisualElement Root { get; private set; }
         public WindowManager Windows { get; private set; }
         public SettlementWindow SettlementWindow { get; private set; }
         public SkillsWindow SkillsWindow { get; private set; }
-        /// <summary>Sağ kenardaki HUD paneli sütunu.</summary>
+        /// <summary>HUD panel column on the right edge.</summary>
         public HudColumn RightColumn { get; private set; }
         public QuestPanel QuestPanel { get; private set; }
 
@@ -50,14 +50,14 @@ namespace Fargolar
             Instance = this;
             EnsureEventSystem();
             Build();
-            gameObject.AddComponent<DevMode>(); // F3: imleçte koordinat
+            gameObject.AddComponent<DevMode>(); // F3: coordinates at the cursor
             MessageLog.Posted += OnMessage;
         }
 
         /// <summary>
-        /// Arayüz girdisi için EventSystem. UI Toolkit paneli de bunun üzerinden tıklama alır; WorldInput aynı
-        /// EventSystem'e "imleç arayüzün üstünde mi" diye sorar. InputSystemUIInputModule varsayılan eylemleri
-        /// (fare, dokunma, klavye) kendisi alır.
+        /// EventSystem for UI input. The UI Toolkit panel also receives clicks through it; WorldInput asks the same
+        /// EventSystem whether the pointer is over the UI. InputSystemUIInputModule sets up its default actions
+        /// (mouse, touch, keyboard) by itself.
         /// </summary>
         static void EnsureEventSystem()
         {
@@ -95,18 +95,18 @@ namespace Fargolar
             RefreshParty();
         }
 
-        // ---------------------------------------------------------------- Kurulum
+        // ---------------------------------------------------------------- Build
 
-        /// <summary>UXML'deki öğeleri bulur, butonlara davranış bağlar, pencereleri ve panelleri kurar.</summary>
+        /// <summary>Finds the UXML elements, wires up the buttons, and builds the windows and panels.</summary>
         void Build()
         {
-            Root = GetComponent<UIDocument>().rootVisualElement.Need("arayuz");
+            Root = GetComponent<UIDocument>().rootVisualElement.Need("game-ui");
 
-            clockText = Root.Need<Label>("saat");
-            hoverText = Root.Need<Label>("imlec");
+            clockText = Root.Need<Label>("clock");
+            hoverText = Root.Need<Label>("cursor-info");
             speedButtons = new[]
             {
-                Root.Need<Button>("hiz-dur"), Root.Need<Button>("hiz-0"), Root.Need<Button>("hiz-1"), Root.Need<Button>("hiz-2"),
+                Root.Need<Button>("speed-pause"), Root.Need<Button>("speed-0"), Root.Need<Button>("speed-1"), Root.Need<Button>("speed-2"),
             };
             speedButtons[0].clicked += () => GameTime.Instance.TogglePause();
             for (int i = 1; i < speedButtons.Length; i++)
@@ -115,31 +115,31 @@ namespace Fargolar
                 speedButtons[i].clicked += () => GameTime.Instance.SetSpeed(index);
             }
 
-            logText = Root.Need<Label>("gunluk");
+            logText = Root.Need<Label>("log");
             logText.Show(false);
-            partyTitle = Root.Need<Label>("birlik-baslik");
-            partyText = Root.Need<Label>("birlik-metin");
-            huntButton = Root.Need<Button>("avlan");
+            partyTitle = Root.Need<Label>("party-title");
+            partyText = Root.Need<Label>("party-text");
+            huntButton = Root.Need<Button>("hunt-button");
             huntButton.clicked += OnHuntButton;
-            Root.Need<Button>("yetenekler-dugmesi").clicked += () => SkillsWindow.Toggle();
+            Root.Need<Button>("skills-button").clicked += () => SkillsWindow.Toggle();
 
-            // Sağ üst: HUD panelleri (görevler; ileride başkaları da alt alta eklenir)
-            RightColumn = new HudColumn(Root.Need("sag-sutun"), hudPanelTemplate);
+            // Top right: HUD panels (quests; more will be stacked below later)
+            RightColumn = new HudColumn(Root.Need("right-column"), hudPanelTemplate);
             QuestPanel = RightColumn.Add<QuestPanel>();
 
-            // Pencereler. Yerleşim menüsü sol sütunla aynı satırda: açılınca sol sütun kendiliğinden sağa kayar.
-            Windows = new WindowManager(Root.Need("pencereler"), Root.Need("karartma"), dialogTemplate);
-            SettlementWindow = Windows.Add(new SettlementWindow(Root.Need("yerlesim")));
-            SkillsWindow = Windows.Add(new SkillsWindow(Root.Need("yetenekler-cercevesi")));
+            // Windows. The settlement menu shares a row with the left column: when it opens, the left column shifts right by itself.
+            Windows = new WindowManager(Root.Need("windows"), Root.Need("backdrop"), modalTemplate);
+            SettlementWindow = Windows.Add(new SettlementWindow(Root.Need("settlement")));
+            SkillsWindow = Windows.Add(new SkillsWindow(Root.Need("skills-frame")));
         }
 
-        // ---------------------------------------------------------------- Yenileme
+        // ---------------------------------------------------------------- Refresh
 
         void RefreshTopBar()
         {
             var time = GameTime.Instance;
             if (!time) return;
-            // Zaman oyuncu durdurunca da, menü açıkken de durur; ikisinde de görünsün.
+            // Time stops both when the player pauses and while a menu is open; show it in both cases.
             clockText.text = time.IsPaused ? time.ClockText + "  <color=#e0a050>(durdu)</color>" : time.ClockText;
 
             var map = BiomeMap.Instance;
@@ -164,9 +164,9 @@ namespace Fargolar
                 $"Arazi: {BiomeTable.Name(biome)} · hız %{p.SpeedFactor(biome) * 100f:0}" +
                 (ResourceMap.Instance ? $"\nKaynak: {OrDash(ResourceMap.Instance.Describe(p.transform.position))}" : "");
 
-            huntButton.text = p.State == PartyState.Avda ? "Avı bırak" : "Avlan";
-            // Av sahası dışında da tıklanır: neden avlanamadığını günlüğe yazar.
-            huntButton.SetEnabled(p.State == PartyState.Avda || p.CanHunt || p.State == PartyState.Bekliyor);
+            huntButton.text = p.State == PartyState.Hunting ? "Avı bırak" : "Avlan";
+            // Clickable outside a hunting ground too: it writes to the log why hunting is not possible.
+            huntButton.SetEnabled(p.State == PartyState.Hunting || p.CanHunt || p.State == PartyState.Idle);
         }
 
         static string OrDash(string s) => string.IsNullOrEmpty(s) ? "—" : s;
@@ -175,9 +175,9 @@ namespace Fargolar
         {
             switch (p.State)
             {
-                case PartyState.Yolda:
+                case PartyState.Traveling:
                     return p.Destination ? "Yolda → " + p.Destination.DisplayName : "Yolda";
-                case PartyState.Avda:
+                case PartyState.Hunting:
                     return $"Avda ({GameTime.FormatHours(p.HuntHoursLeft)} kaldı)";
                 default:
                     return p.CurrentSettlement ? "Bekliyor: " + p.CurrentSettlement.DisplayName : "Bekliyor";
@@ -200,7 +200,7 @@ namespace Fargolar
             }
         }
 
-        static void SetActiveLook(Button button, bool active) => button.EnableInClassList("ust-cubuk__dugme--etkin", active);
+        static void SetActiveLook(Button button, bool active) => button.EnableInClassList("top-bar__button--active", active);
 
         void OnMessage(string message)
         {
@@ -215,7 +215,7 @@ namespace Fargolar
         {
             var p = Party.Instance;
             if (!p) return;
-            if (p.State == PartyState.Avda) p.StopHunt();
+            if (p.State == PartyState.Hunting) p.StopHunt();
             else Decisions.StartHunt(p);
         }
     }

@@ -1,5 +1,5 @@
 """
-Kaynak sahalarının ilk taslağını iklim maskesinden çıkarır (Assets/_Fargolar/Map/Kaynaklar/*.png).
+Kaynak sahalarının ilk taslağını iklim maskesinden çıkarır (Assets/_Fargolar/Map/ResourceFields/*.png).
 
 Rastgele değildir: aynı maske hep aynı sahaları verir. Var olan (elle boyanmış) sahalar korunur;
 taslak yalnız üstlerine eklenir (piksel başına büyük olan kalır). Sonra Unity'de
@@ -29,9 +29,9 @@ from scipy import ndimage
 
 KOK = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MAP = os.path.join(KOK, "Assets", "_Fargolar", "Map")
-MASKE = os.path.join(MAP, "IklimMaskesi.png")
-BILGI = os.path.join(MAP, "HaritaBilgisi.json")
-KATMAN_DIZINI = os.path.join(MAP, "Kaynaklar")
+MASKE = os.path.join(MAP, "ClimateMask.png")
+BILGI = os.path.join(MAP, "MapInfo.json")
+KATMAN_DIZINI = os.path.join(MAP, "ResourceFields")
 
 # Biome.cs ile aynı sıra ve renkler
 DENIZ, OVA, AYAZ, DAG, ORMAN, COL, NEHIR, GECIT, KOPRU = range(9)
@@ -39,7 +39,7 @@ BIOME_RENK = [
     (0xBC, 0xD7, 0xE3), (0xDF, 0xE6, 0xB0), (0xEE, 0xF3, 0xF7), (0xC2, 0xAD, 0x92), (0x9C, 0xC2, 0x86),
     (0xED, 0xD5, 0x96), (0x5F, 0x9C, 0xC0), (0xA0, 0x52, 0x2D), (0xF4, 0xA2, 0x61),
 ]
-KATMANLAR = ["Agac", "Hayvan", "Tarim", "Meyve", "Maden", "Tas"]  # ResourceType sırası
+KATMANLAR = ["Wood", "Wildlife", "Farmland", "Fruit", "Ore", "Stone"]  # ResourceType sırası
 
 
 # ---------------------------------------------------------------- PNG (Pillow gerekmesin diye)
@@ -165,7 +165,7 @@ def taslak(b, ppu):
     dag_payi = ndimage.uniform_filter(dag.astype(np.float32), size=pencere)
     maden = etek & (dag_payi > 0.4)
 
-    sonuc = {"Agac": agac, "Hayvan": hayvan, "Tarim": tarim, "Meyve": meyve, "Maden": maden, "Tas": tas}
+    sonuc = {"Wood": agac, "Wildlife": hayvan, "Farmland": tarim, "Fruit": meyve, "Ore": maden, "Stone": tas}
     return {k: temizle(v, 1) & kara for k, v in sonuc.items()}
 
 

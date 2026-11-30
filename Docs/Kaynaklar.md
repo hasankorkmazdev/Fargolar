@@ -24,8 +24,8 @@ Kaynaklar her yerde çıkmaz; yalnız haritada **elle boyanmış sahalarda** bul
 
 - Sahalar üst üste binebilir (bir koru hem Ağaç hem Hayvan olabilir).
 - Tükenme yok. Sahalar şimdilik var/yok; ileride yoğunluk eklenecek.
-- Her kaynak bir gri tonlu PNG katmanıdır: `Assets/_Fargolar/Map/Kaynaklar/{Agac,Hayvan,Tarim,Meyve,Maden,Tas}.png`. Siyah = yok, beyaz = var; gri tonlar ileride yoğunluk olur. Boyut iklim maskesinin yarısı (1024x576).
-- Boyama: Unity'de *Fargolar > Kaynak Sahalarını Boya*. Scene görünümünde sol tık seçili kaynağı boyar, Shift + sol tık (ya da Silgi) görünen bütün kaynakları siler, `[` `]` fırça boyu, 1-6 kaynak seçer, Ctrl+Z geri alır; *Kaydet* PNG'leri yazar.
+- Her kaynak bir gri tonlu PNG katmanıdır: `Assets/_Fargolar/Map/ResourceFields/{Wood,Wildlife,Farmland,Fruit,Ore,Stone}.png`. Siyah = yok, beyaz = var; gri tonlar ileride yoğunluk olur. Boyut iklim maskesinin yarısı (1024x576).
+- Boyama: Unity'de *Fargolar > Paint Resource Fields*. Scene görünümünde sol tık seçili kaynağı boyar, Shift + sol tık (ya da Silgi) görünen bütün kaynakları siler, `[` `]` fırça boyu, 1-6 kaynak seçer, Ctrl+Z geri alır; *Kaydet* PNG'leri yazar.
 - Oyunda F3 sonra R: sahalar sırayla görünür; imleç kutusu ve birlik paneli oradaki kaynakları yazar.
 - İlk taslak iklim maskesinden çıkarıldı (`python Tools/KaynakSahalari/kaynak_sahalari.py`, numpy + scipy). Betik var olan sahaları korur, yalnız ekler; üstünde elle çalışılır. Taslak kuralları:
   - Ağaç: Ormanlık

@@ -7,37 +7,37 @@ namespace Fargolar
 {
     public enum PartyState
     {
-        Bekliyor,
-        Yolda,
-        Avda,
+        Idle,
+        Traveling,
+        Hunting,
     }
 
     /// <summary>
-    /// Oyuncunun birliği (Sencer ve adamları). Haritada yürür, avlanır, erzak taşır.
-    /// Hız araziye ve Yol bulma yeteneğine göre değişir.
+    /// The player's party (Sencer and his men). Walks on the map, hunts, carries food.
+    /// Speed depends on the terrain and the Pathfinding skill.
     /// </summary>
     public class Party : MonoBehaviour
     {
         public static Party Instance { get; private set; }
 
         [SerializeField] string leaderName = "Sencer";
-        [Tooltip("Sencer + 2 adam (GDD: Av görevi).")]
+        [Tooltip("Sencer + 2 men (GDD: hunting quest).")]
         [SerializeField] int members = 3;
-        [Tooltip("Birliğin taşıdığı erzak.")]
+        [Tooltip("Food carried by the party.")]
         [SerializeField] float carriedFood = 9f;
         [SerializeField] float foodPerPersonPerDay = 1f;
-        [Tooltip("Ovada saatte kaç dünya birimi yol alınır.")]
+        [Tooltip("World units traveled per hour on plains.")]
         [SerializeField] float baseSpeed = 1.6f;
         [SerializeField] Settlement startSettlement;
         [SerializeField] LineRenderer pathLine;
         [SerializeField] SkillSet skills = new SkillSet();
 
-        [Header("Av")]
-        [Tooltip("Av süresi (oyun saati). GDD: 1-2 gün.")]
+        [Header("Hunting")]
+        [Tooltip("Hunt duration (game hours). GDD: 1-2 days.")]
         [SerializeField] Vector2 huntHoursRange = new Vector2(24f, 48f);
-        [Tooltip("GDD: Domuz = 80 erzak.")]
+        [Tooltip("GDD: boar = 80 food.")]
         [SerializeField] int boarFood = 80;
-        [Tooltip("GDD: 1 sepet meyve = 1 erzak.")]
+        [Tooltip("GDD: 1 basket of fruit = 1 food.")]
         [SerializeField] int fruitBasketFood = 1;
 
         public string LeaderName => leaderName;
@@ -48,24 +48,24 @@ namespace Fargolar
         public Settlement CurrentSettlement { get; private set; }
         public Settlement Destination { get; private set; }
         public float HuntHoursLeft { get; private set; }
-        /// <summary>Gidilen yolun noktaları (yolda değilse null).</summary>
+        /// <summary>Points of the current path (null when not traveling).</summary>
         public IReadOnlyList<Vector2> CurrentPath => path;
 
-        public Biome CurrentBiome => BiomeMap.Instance ? BiomeMap.Instance.GetBiome(transform.position) : Biome.Ova;
+        public Biome CurrentBiome => BiomeMap.Instance ? BiomeMap.Instance.GetBiome(transform.position) : Biome.Plains;
         public float DailyNeed => members * foodPerPersonPerDay * LogisticsFactor;
-        /// <summary>Av yalnız Hayvan sahasında yapılır (ResourceMap, elle boyanır).</summary>
-        public bool InHuntingGround => ResourceMap.Instance && ResourceMap.Instance.Has(ResourceType.Hayvan, transform.position);
-        /// <summary>Meyve yalnız Meyve sahasında toplanır.</summary>
-        public bool InFruitGround => ResourceMap.Instance && ResourceMap.Instance.Has(ResourceType.Meyve, transform.position);
-        public bool CanHunt => State == PartyState.Bekliyor && BiomeTable.Passable(CurrentBiome) && InHuntingGround;
-        /// <summary>Bulunulan yerde avcı başına günlük meyve sepeti (Meyve sahası dışında 0).</summary>
+        /// <summary>Hunting is only possible in a Wildlife field (ResourceMap, painted by hand).</summary>
+        public bool InHuntingGround => ResourceMap.Instance && ResourceMap.Instance.Has(ResourceType.Wildlife, transform.position);
+        /// <summary>Fruit is only gathered in a Fruit field.</summary>
+        public bool InFruitGround => ResourceMap.Instance && ResourceMap.Instance.Has(ResourceType.Fruit, transform.position);
+        public bool CanHunt => State == PartyState.Idle && BiomeTable.Passable(CurrentBiome) && InHuntingGround;
+        /// <summary>Baskets of fruit per hunter per day at the current location (0 outside a Fruit field).</summary>
         public float FruitPerDayPerHunter => InFruitGround ? BiomeTable.FruitPerDay(CurrentBiome) : 0f;
-        /// <summary>Bulunulan arazide avcı başına günlük domuz şansı. Avcılık her seviyede %10 artırır.</summary>
-        public float BoarChancePerDay => BiomeTable.BoarChancePerDay(CurrentBiome) * (1f + 0.1f * skills.Level(SkillType.Avcilik));
+        /// <summary>Daily boar chance per hunter on the current terrain. Each Hunting level raises it by 10%.</summary>
+        public float BoarChancePerDay => BiomeTable.BoarChancePerDay(CurrentBiome) * (1f + 0.1f * skills.Level(SkillType.Hunting));
         public string HuntDurationText => $"{huntHoursRange.x / 24f:0.#}-{huntHoursRange.y / 24f:0.#} gün";
 
-        /// <summary>Lojistik: her seviye erzak tüketimini %3 azaltır (en çok %30).</summary>
-        float LogisticsFactor => 1f - Mathf.Min(0.3f, skills.Level(SkillType.Lojistik) * 0.03f);
+        /// <summary>Logistics: each level cuts food consumption by 3% (at most 30%).</summary>
+        float LogisticsFactor => 1f - Mathf.Min(0.3f, skills.Level(SkillType.Logistics) * 0.03f);
 
         public event Action<Settlement> ArrivedAtSettlement;
         public event Action StateChanged;
@@ -99,16 +99,16 @@ namespace Fargolar
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Arazinin hız çarpanı. Yol bulma her seviyede zor arazi cezasının %5'ini siler (en çok %50).</summary>
+        /// <summary>Terrain speed multiplier. Each Pathfinding level removes 5% of the rough-terrain penalty (at most 50%).</summary>
         public float SpeedFactor(Biome b)
         {
             float m = BiomeTable.Speed(b);
             if (m <= 0f) return 0f;
-            float reduce = Mathf.Min(0.5f, skills.Level(SkillType.YolBulma) * 0.05f);
+            float reduce = Mathf.Min(0.5f, skills.Level(SkillType.Pathfinding) * 0.05f);
             return m + (1f - m) * reduce;
         }
 
-        // ---------------------------------------------------------------- Hareket
+        // ---------------------------------------------------------------- Movement
 
         public void MoveTo(Vector2 world) => BeginTravel(world, null);
 
@@ -116,7 +116,7 @@ namespace Fargolar
 
         void BeginTravel(Vector2 target, Settlement settlement)
         {
-            if (State == PartyState.Avda) EndHunt(true);
+            if (State == PartyState.Hunting) EndHunt(true);
 
             var found = BiomeMap.Instance.FindPath(transform.position, target);
             if (found == null || found.Count == 0)
@@ -129,7 +129,7 @@ namespace Fargolar
             pathIndex = 0;
             Destination = settlement;
             CurrentSettlement = null;
-            SetState(PartyState.Yolda);
+            SetState(PartyState.Traveling);
             UpdatePathLine();
         }
 
@@ -137,21 +137,22 @@ namespace Fargolar
         {
             path = null;
             Destination = null;
-            if (State == PartyState.Yolda) SetState(PartyState.Bekliyor);
+            if (State == PartyState.Traveling) SetState(PartyState.Idle);
             UpdatePathLine();
         }
 
         /// <summary>
-        /// Dev modu: birliği bir noktaya ışınlar (yol ve av iptal olur). Yerleşim verilirse oraya varmış sayılır.
+        /// Dev mode: teleports the party to a point (cancels any path and hunt).
+        /// If a settlement is given, the party counts as having arrived there.
         /// </summary>
         public void TeleportTo(Vector2 world, Settlement settlement = null)
         {
-            if (State == PartyState.Avda) EndHunt(true);
+            if (State == PartyState.Hunting) EndHunt(true);
             path = null;
             Destination = null;
             transform.position = new Vector3(world.x, world.y, transform.position.z);
             CurrentSettlement = settlement;
-            SetState(PartyState.Bekliyor);
+            SetState(PartyState.Idle);
             UpdatePathLine();
         }
 
@@ -160,11 +161,11 @@ namespace Fargolar
             var time = GameTime.Instance;
             if (!time || time.DeltaHours <= 0f) return;
 
-            if (State == PartyState.Yolda)
+            if (State == PartyState.Traveling)
             {
                 Travel(time.DeltaHours);
             }
-            else if (State == PartyState.Avda)
+            else if (State == PartyState.Hunting)
             {
                 HuntHoursLeft -= time.DeltaHours;
                 if (HuntHoursLeft <= 0f) EndHunt(false);
@@ -188,9 +189,9 @@ namespace Fargolar
 
                 Biome biome = BiomeMap.Instance.GetBiome(pos);
                 float speed = baseSpeed * SpeedFactor(biome);
-                if (speed <= 0.01f) speed = baseSpeed * 0.5f; // kıyıda ya da köprü ucunda takılmasın
+                if (speed <= 0.01f) speed = baseSpeed * 0.5f; // so it does not get stuck on the shore or at a bridge end
 
-                // Arazi değişimini yakalamak için adımı küçük tut.
+                // Keep the step small so terrain changes are caught.
                 float step = Mathf.Min(speed * remaining, dist, 0.25f);
                 Vector2 next = Vector2.MoveTowards(pos, target, step);
                 transform.position = new Vector3(next.x, next.y, transform.position.z);
@@ -198,9 +199,9 @@ namespace Fargolar
                 float usedHours = step / speed;
                 remaining -= usedHours;
 
-                // Zor arazide yol bulma daha hızlı gelişir.
-                skills.AddXp(SkillType.YolBulma, step / Mathf.Max(0.2f, BiomeTable.Speed(biome)));
-                skills.AddXp(SkillType.Lojistik, usedHours * 0.5f);
+                // Pathfinding improves faster on rough terrain.
+                skills.AddXp(SkillType.Pathfinding, step / Mathf.Max(0.2f, BiomeTable.Speed(biome)));
+                skills.AddXp(SkillType.Logistics, usedHours * 0.5f);
 
                 if (step >= dist - 1e-4f) pathIndex++;
             }
@@ -215,7 +216,7 @@ namespace Fargolar
             UpdatePathLine();
             var settlement = Destination;
             Destination = null;
-            SetState(PartyState.Bekliyor);
+            SetState(PartyState.Idle);
 
             if (settlement)
             {
@@ -244,7 +245,7 @@ namespace Fargolar
             }
         }
 
-        // ---------------------------------------------------------------- Erzak
+        // ---------------------------------------------------------------- Food
 
         void OnHour()
         {
@@ -260,7 +261,7 @@ namespace Fargolar
                 carriedFood = 0f;
 
                 var village = Village.PlayerVillage;
-                bool atVillage = village && State == PartyState.Bekliyor && CurrentSettlement == village.Settlement;
+                bool atVillage = village && State == PartyState.Idle && CurrentSettlement == village.Settlement;
                 if (atVillage && village.TakeFood(missing) >= missing - 1e-4f)
                 {
                     hungerWarned = false;
@@ -272,10 +273,10 @@ namespace Fargolar
                 }
             }
 
-            if (State == PartyState.Avda) HuntHour();
+            if (State == PartyState.Hunting) HuntHour();
         }
 
-        /// <summary>Fazla erzakı köy deposuna bırakır; birlikte birkaç günlük pay kalır.</summary>
+        /// <summary>Drops surplus food into the village store; the party keeps a few days' worth.</summary>
         public float UnloadToVillage(Village village, float keepDays)
         {
             float keep = members * foodPerPersonPerDay * keepDays;
@@ -292,7 +293,7 @@ namespace Fargolar
             return taken;
         }
 
-        // ---------------------------------------------------------------- Av
+        // ---------------------------------------------------------------- Hunting
 
         public void StartHunt()
         {
@@ -302,13 +303,13 @@ namespace Fargolar
             huntBoars = 0;
             huntBaskets = 0;
             huntFruitProgress = 0f;
-            SetState(PartyState.Avda);
+            SetState(PartyState.Hunting);
             MessageLog.Post($"{leaderName}, {members - 1} adamıyla ava çıktı. Arazi: {BiomeTable.Name(CurrentBiome)}, süre: yaklaşık {GameTime.FormatHours(HuntHoursLeft)}.");
         }
 
         public void StopHunt()
         {
-            if (State == PartyState.Avda) EndHunt(true);
+            if (State == PartyState.Hunting) EndHunt(true);
         }
 
         void HuntHour()
@@ -321,7 +322,7 @@ namespace Fargolar
                 {
                     huntBoars++;
                     carriedFood += boarFood;
-                    skills.AddXp(SkillType.Avcilik, 15f);
+                    skills.AddXp(SkillType.Hunting, 15f);
                     MessageLog.Post($"Bir domuz avlandı (+{boarFood} erzak).");
                 }
             }
@@ -334,13 +335,13 @@ namespace Fargolar
                 carriedFood += fruitBasketFood;
             }
 
-            skills.AddXp(SkillType.Avcilik, 1.5f);
+            skills.AddXp(SkillType.Hunting, 1.5f);
         }
 
         void EndHunt(bool interrupted)
         {
             HuntHoursLeft = 0f;
-            SetState(PartyState.Bekliyor);
+            SetState(PartyState.Idle);
             int total = huntBoars * boarFood + huntBaskets * fruitBasketFood;
             string how = interrupted ? "yarıda bırakıldı" : "bitti";
             MessageLog.Post($"Av {how}: {huntBoars} domuz, {huntBaskets} sepet meyve. Toplam +{total} erzak.");

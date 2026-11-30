@@ -9,15 +9,15 @@ Fargolar gerçekçi harita üretici.
      enlem, yükseklik ve nemden hesaplanır (kuzey soğuk, güney sıcak, batı yağışlı).
 Her iki durumda nehirler suyun akışına göre çizilir. Çıktılar:
 
-  Assets/_Fargolar/Map/HaritaGorunumu.png  - oyunda görünen harita (genişlik 4096)
-  Assets/_Fargolar/Map/IklimMaskesi.png    - oyunun okuduğu iklim maskesi (genişlik 2048)
-  Assets/_Fargolar/Map/HaritaBilgisi.json  - dünya boyutu ve yerleşim konumları
+  Assets/_Fargolar/Map/MapView.png  - oyunda görünen harita (genişlik 4096)
+  Assets/_Fargolar/Map/ClimateMask.png    - oyunun okuduğu iklim maskesi (genişlik 2048)
+  Assets/_Fargolar/Map/MapInfo.json  - dünya boyutu ve yerleşim konumları
   Docs/HaritaOnizleme.png                  - dokümanlar için küçük önizleme
 
 Kullanım (proje kökünden):
   python Tools/HaritaUretici/harita_uret.py --tohum 7
   python Tools/HaritaUretici/harita_uret.py --azgaar Harita.svg --yerlesim granax=0.45,0.7
-Ardından Unity'de: Fargolar > Her Şeyi Baştan Kur
+Ardından Unity'de: Fargolar > Rebuild Everything
 
 Gereken: Python 3, numpy, scipy.
 """
@@ -319,7 +319,7 @@ def png_oku(yol):
 
 # Elle düzeltme katmanı: kullanıcının iklim maskesinde boyadığı yerler. Boyanmamış piksel bu renkte.
 DUZELTME_YOK = (255, 0, 255)
-SON_MASKE = ".IklimMaskesi_uretilen.png"  # üreticinin en son yazdığı maske (Unity noktalı dosyaları almaz)
+SON_MASKE = ".ClimateMask_generated.png"  # üreticinin en son yazdığı maske (Unity noktalı dosyaları almaz)
 
 
 def maske_sinifla(rgb):
@@ -915,7 +915,7 @@ def azgaar_kaynagi(yol, g, log, yer_ayar):
 # Oyun haritayı yol bulma ızgarasının hücreleriyle okur (BiomeMap.CellBiomeFromMask); kural aynıdır.
 
 GECIT, KOPRU = 7, 8
-HUCRE = 4                    # yol bulma hücresi, maske pikseli; HaritaBilgisi.json ile oyuna geçer (2'nin kuvveti)
+HUCRE = 4                    # yol bulma hücresi, maske pikseli; MapInfo.json ile oyuna geçer (2'nin kuvveti)
 # Oyunun hücrede baktığı piksel (PNG satır, sütun). Oyun alttan sayar ve hücre/2'ye bakar, PNG üstten sayar.
 HUCRE_ORTA = (HUCRE - 1 - HUCRE // 2, HUCRE // 2)
 HUCRE_BIRIM = TEMEL_W / WORLD_W / HUCRE  # bir dünya birimi kaç hücre
@@ -1211,7 +1211,7 @@ def yurunebilirlik_denetle(biome, konumlar, dunya_w, dunya_h, log):
 # ---------------------------------------------------------------- Patikalar
 # Her dağ geçidinin içinden vadi tabanını izleyen bir patika geçer. Geçit hücreleri bu patikaya göre
 # yeniden işaretlenir (görünen yol ile yürünen yol aynı olsun). Arazi patika boyunca oyulur: dağların
-# arasında bir boyun açılır; üstüne silik bir toprak yol çizilir. Noktalar HaritaBilgisi.json'a da yazılır,
+# arasında bir boyun açılır; üstüne silik bir toprak yol çizilir. Noktalar MapInfo.json'a da yazılır,
 # oyunda birlik geçitten bu patikanın üstünden yürür.
 
 PATIKA_KIVRIM = 0.1        # patikaya eklenen hafif kıvrım (hücre)
@@ -1436,7 +1436,7 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
     # farklıysa) fark kalıcı düzeltme katmanına eklenir; katman her üretimde uygulanır, görünüm de uyar.
     map_dir = os.path.join(cikti_kok, "Assets", "_Fargolar", "Map")
     duz = duzeltme_oku(kaynak["duzeltme"], (BH, BW))
-    proje_maske, son_maske = os.path.join(map_dir, "IklimMaskesi.png"), os.path.join(map_dir, SON_MASKE)
+    proje_maske, son_maske = os.path.join(map_dir, "ClimateMask.png"), os.path.join(map_dir, SON_MASKE)
     if os.path.exists(proje_maske) and os.path.exists(son_maske):
         simdi, onceki = maske_sinifla(png_oku(proje_maske)), maske_sinifla(png_oku(son_maske))
         if simdi.shape == onceki.shape == (BH, BW):
@@ -1742,8 +1742,8 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
     docs_dir = os.path.join(cikti_kok, "Docs")
     os.makedirs(map_dir, exist_ok=True)
     os.makedirs(docs_dir, exist_ok=True)
-    png_yaz(os.path.join(map_dir, "HaritaGorunumu.png"), rgb8)
-    png_yaz(os.path.join(map_dir, "IklimMaskesi.png"), maske_rgb)
+    png_yaz(os.path.join(map_dir, "MapView.png"), rgb8)
+    png_yaz(os.path.join(map_dir, "ClimateMask.png"), maske_rgb)
     png_yaz(os.path.join(map_dir, SON_MASKE), maske_rgb)  # sonraki üretimde elle değişiklikleri bulmak için
     bilgi = {
         "kaynak": kaynak["ad"],
@@ -1757,7 +1757,7 @@ def uret(tohum, cikti_kok, azgaar=None, yer_ayar=None):
         "bridges": kopruler,
         "trails": patikalar_dunyada(patikalar, BW, BH, WORLD_W, WORLD_H),
     }
-    with open(os.path.join(map_dir, "HaritaBilgisi.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(map_dir, "MapInfo.json"), "w", encoding="utf-8") as f:
         json.dump(bilgi, f, ensure_ascii=False, indent=2)
 
     onizleme = rgb8.reshape(H // 4, 4, W // 4, 4, 3).mean(axis=(1, 3)).astype(np.uint8)

@@ -1,7 +1,7 @@
 """Yerleşim ve köprü resimlerini oyuna hazırlar.
 
-Kaynak: Tools/YerlesimResimleri/kaynak/<ad>_simge.*, <ad>_ziyaret.* ve kopru*.* (yapay zekâ çıktısı, olduğu gibi).
-Çıktı:  Assets/_Fargolar/Sprites/Yerlesim/ altında aynı adla .png
+Kaynak: Tools/YerlesimResimleri/kaynak/<ad>_icon.*, <ad>_visit.* ve bridge*.* (yapay zekâ çıktısı, olduğu gibi).
+Çıktı:  Assets/_Fargolar/Sprites/Settlements/ altında aynı adla .png
 
 - Simge: düz magenta arka plan silinir (kenardaki karışık pikseller ayrıştırılır, pembe taşma temizlenir),
   dış kenar yumuşatılır ki haritaya otursun, kareye kırpılıp 512x512 yazılır.
@@ -20,7 +20,7 @@ from scipy import ndimage
 
 KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KAYNAK = os.path.join(KOK, "Tools", "YerlesimResimleri", "kaynak")
-CIKTI = os.path.join(KOK, "Assets", "_Fargolar", "Sprites", "Yerlesim")
+CIKTI = os.path.join(KOK, "Assets", "_Fargolar", "Sprites", "Settlements")
 SIMGE_BOYUT = 512
 YUMUSAT = 0.06  # simgenin dış kenarının silinerek biteceği bant, resim boyunun oranı
 
@@ -85,20 +85,20 @@ def main():
     os.makedirs(CIKTI, exist_ok=True)
     sayi = 0
     for ad in sorted(os.listdir(KAYNAK)):
-        m = re.fullmatch(r"(.+_(simge|ziyaret)|kopru(?:_\w+)?)\.(png|webp|jpe?g)", ad, re.I)
+        m = re.fullmatch(r"(.+_(icon|visit)|bridge(?:_\w+)?)\.(png|webp|jpe?g)", ad, re.I)
         if not m:
             continue
         kaynak = os.path.join(KAYNAK, ad)
         hedef = os.path.join(CIKTI, m.group(1) + ".png")
-        if m.group(2) == "simge":
+        if m.group(2) == "icon":
             simge_hazirla(kaynak).save(hedef)
-        elif m.group(2) == "ziyaret":
+        elif m.group(2) == "visit":
             Image.open(kaynak).convert("RGB").save(hedef)
         else:
             nesne_hazirla(kaynak).save(hedef)
         print(f"{ad} -> {os.path.relpath(hedef, KOK)}")
         sayi += 1
-    print(f"{sayi} resim hazırlandı. Unity'de: Fargolar > Her Şeyi Baştan Kur")
+    print(f"{sayi} resim hazırlandı. Unity'de: Fargolar > Rebuild Everything")
 
 
 if __name__ == "__main__":

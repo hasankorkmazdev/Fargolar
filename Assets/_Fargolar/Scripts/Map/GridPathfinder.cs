@@ -4,17 +4,17 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Izgara üzerinde A* yol bulma. Her hücrenin bir hız çarpanı vardır;
-    /// maliyet = yol uzunluğu / hız, yani en kısa süren yol bulunur. Hız 0 = geçilemez.
-    /// Yol köprü ya da geçit hücrelerinden geçerse o kısım köprünün ya da patikanın çizgisini izler
-    /// (birlik köprünün ve patikanın üstünden yürür).
+    /// A* pathfinding on a grid. Each cell has a speed multiplier;
+    /// cost = path length / speed, so the fastest path is found. Speed 0 = impassable.
+    /// Where the path crosses bridge or pass cells, that part follows the bridge or trail line
+    /// (the party walks right over the bridge and along the trail).
     /// </summary>
     public class GridPathfinder
     {
         static readonly int[] dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
         static readonly int[] dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
         const float Sqrt2 = 1.41421356f;
-        /// <summary>Yolun giriş ve çıkış hücreleri bir köprü ya da patika noktasına en çok bu kadar yakınsa ona oturur.</summary>
+        /// <summary>The path's entry and exit cells snap to a bridge or trail point if they are at most this close to it.</summary>
         const float SnapDistance = 1.5f;
         public const byte CorridorBridge = 1;
         public const byte CorridorTrail = 2;
@@ -35,7 +35,7 @@ namespace Fargolar
         readonly List<float> heapKeys = new List<float>();
         readonly List<int> heapValues = new List<int>();
 
-        /// <param name="corridorCell">Hücre köprü (CorridorBridge) ya da geçit (CorridorTrail) mi; 0 = değil.</param>
+        /// <param name="corridorCell">Whether a cell is a bridge (CorridorBridge) or a pass (CorridorTrail); 0 = neither.</param>
         public GridPathfinder(int width, int height, float cellSize, Vector2 origin, float[] speed, byte[] corridorCell = null)
         {
             w = width;
@@ -66,7 +66,7 @@ namespace Fargolar
             return speed[c.y * w + c.x];
         }
 
-        /// <summary>Nokta geçilebilirse kendisi, değilse en yakın geçilebilir hücrenin ortası.</summary>
+        /// <summary>The point itself if it is passable, otherwise the center of the nearest passable cell.</summary>
         public bool TryGetNearestPassable(Vector2 world, float maxDistance, out Vector2 result)
         {
             var c = ToCell(world);
@@ -84,7 +84,7 @@ namespace Fargolar
             return false;
         }
 
-        /// <summary>Dünya birimi cinsinden uzaklığın kaç hücre ettiği (hücre boyu değişse de aramalar aynı uzaklıkta kalsın).</summary>
+        /// <summary>How many cells a distance in world units spans (so searches keep the same reach even if the cell size changes).</summary>
         int CellsFor(float distance) => Mathf.Max(1, Mathf.CeilToInt(distance / cellSize));
 
         bool TryFindNearestPassable(Vector2Int c, int maxRadius, out Vector2Int result)
@@ -110,10 +110,10 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Başlangıçtan hedefe geçilebilir bir yol döndürür (başlangıç noktası hariç).
-        /// Hedef geçilemezse en yakın geçilebilir noktaya gider. Yol yoksa null.
-        /// bridges: köprülerin iki ucu, trails: patikaların noktaları. Yol köprü ya da geçit hücrelerinden geçerse
-        /// o kısım köprünün ya da patikanın üstünden gider.
+        /// Returns a passable path from start to target (excluding the start point).
+        /// If the target is impassable, goes to the nearest passable point. Null if there is no path.
+        /// bridges: the two ends of each bridge, trails: the points of each trail. Where the path crosses bridge or
+        /// pass cells, that part runs over the bridge or along the trail.
         /// </summary>
         public List<Vector2> FindPath(Vector2 fromWorld, Vector2 toWorld, IList<Vector2[]> bridges = null, IList<Vector2[]> trails = null)
         {
@@ -162,7 +162,7 @@ namespace Fargolar
                     if (speed[ni] <= 0f || closedStamp[ni] == stamp) continue;
 
                     bool diagonal = d >= 4;
-                    // Köşe kesmeyi engelle (kıyıdan denize sızmasın).
+                    // Prevent corner cutting (so the path does not leak from the shore into the sea).
                     if (diagonal && (speed[cy * w + nx] <= 0f || speed[ny * w + cx] <= 0f)) continue;
 
                     float step = diagonal ? Sqrt2 : 1f;
@@ -184,7 +184,7 @@ namespace Fargolar
             for (int i = ti; i != si; i = parent[i]) route.Add(i);
             route.Reverse();
 
-            // Hücre yolunu noktalara çevir; köprü ve geçit hücrelerinden geçen kısım çizgiyi izler (sabit noktalar).
+            // Turn the cell path into points; the part through bridge and pass cells follows the line (fixed points).
             var points = new List<Vector2>(route.Count);
             var fixedPoint = new List<bool>(route.Count);
             int last = route.Count - 1;
@@ -197,8 +197,8 @@ namespace Fargolar
                 {
                     int end = k;
                     while (end < last && corridorCell[route[end + 1]] == kind) end++;
-                    // Parça yolun başına ya da sonuna değiyorsa (birlik geçitte duruyor ya da hedef geçitte, örn. Koç)
-                    // giriş birliğin yeri, çıkış hedef olur.
+                    // If the segment touches the start or end of the path (the party stands in a pass or the target is
+                    // in a pass, e.g. Koç), the entry is the party's position and the exit is the target.
                     bool startsHere = k == 0 && corridorCell[si] == kind;
                     bool endsHere = end == last;
                     Vector2 entry = startsHere ? fromWorld : CellCenter(c % w, c / w);
@@ -228,7 +228,7 @@ namespace Fargolar
                 points[points.Count - 1] = toWorld;
             }
 
-            // Sabit noktalar arasındaki parçalar ayrı ayrı kısaltılır; köprü uçları atlanmaz.
+            // Segments between fixed points are smoothed separately; bridge ends are never skipped.
             var result = new List<Vector2>(points.Count);
             Vector2 anchor = fromWorld;
             int segmentStart = 0;
@@ -243,8 +243,8 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Giriş ve çıkış noktaları için en uygun çizginin, girişe en yakın noktasından çıkışa en yakın noktasına
-        /// kadar olan parçası. wholeLine (köprünün içinden geçerken): hep iki uç birden alınır.
+        /// The part of the best-fitting line for the entry and exit points, from its point nearest the entry to its
+        /// point nearest the exit. wholeLine (when passing through a bridge): both ends are always taken.
         /// </summary>
         static bool TrySnap(Vector2 entry, Vector2 exit, IList<Vector2[]> lines, bool wholeLine, out List<Vector2> snapped)
         {
@@ -300,8 +300,8 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Izgara yolunu kısaltır: bir noktadan ilerideki noktaya düz gitmek
-        /// toplam süreyi uzatmıyorsa aradaki noktaları atar.
+        /// Smooths the grid path: if going straight from a point to a later point
+        /// does not increase the total time, the points in between are dropped.
         /// </summary>
         List<Vector2> Smooth(Vector2 start, List<Vector2> points)
         {
@@ -332,7 +332,7 @@ namespace Fargolar
             return result;
         }
 
-        /// <summary>Düz çizgi boyunca geçen süre; geçilemez bir yer varsa -1.</summary>
+        /// <summary>Travel time along a straight line; -1 if it crosses anything impassable.</summary>
         float LineCost(Vector2 a, Vector2 b)
         {
             float len = Vector2.Distance(a, b);

@@ -6,10 +6,10 @@ using UnityEngine.UIElements;
 namespace Fargolar
 {
     /// <summary>
-    /// Yerleşim menüsü: birlik bir yerleşime girince solda açılır. Yukarıdan aşağı: ad, kenardan kenara resim,
-    /// küçük yazıyla açıklama, belirgin bir çizgi ve altında seçenekler. Kipli değil: harita açık kalır,
-    /// haritaya tıklamak birliği yola çıkarır ve menü kapanır. Yapı UI/Arayuz.uxml'de ("yerlesim").
-    /// Resmin boyunu flexbox ayarlar (Ortak.uss: .yerlesim__resim): yazı ve seçeneklerden artan yeri alır.
+    /// Settlement menu: opens on the left when the party enters a settlement. Top to bottom: name, edge-to-edge
+    /// image, description in small text, a clear divider and the options below it. Not modal: the map stays usable;
+    /// clicking the map sends the party on its way and the menu closes. Structure in UI/GameUI.uxml ("settlement").
+    /// Flexbox sets the image height (Common.uss: .settlement__image): it takes the space left by the text and options.
     /// </summary>
     public class SettlementWindow : UiWindow
     {
@@ -20,21 +20,21 @@ namespace Fargolar
         readonly VisualElement options;
 
         public Settlement Current { get; private set; }
-        /// <summary>"Burada bekle" seçildi: menü açıkken de zaman akar.</summary>
+        /// <summary>"Burada bekle" (wait here) was chosen: time keeps flowing while the menu is open.</summary>
         public bool Waiting { get; private set; }
 
         public override bool PausesTime => !Waiting;
 
         public SettlementWindow(VisualElement root) : base(root)
         {
-            title = root.Need<Label>("yerlesim-baslik");
-            image = root.Need("yerlesim-resim");
-            subtitle = root.Need<Label>("yerlesim-alt-baslik");
-            body = root.Need<Label>("yerlesim-metin");
-            options = root.Need("yerlesim-secenekler");
+            title = root.Need<Label>("settlement-title");
+            image = root.Need("settlement-image");
+            subtitle = root.Need<Label>("settlement-subtitle");
+            body = root.Need<Label>("settlement-text");
+            options = root.Need("settlement-options");
         }
 
-        /// <summary>Yerleşimi gösterir; menü açıksa içeriği değiştirir.</summary>
+        /// <summary>Shows the settlement; if the menu is already open, replaces its content.</summary>
         public void Show(Settlement settlement)
         {
             if (!settlement) return;
@@ -62,7 +62,7 @@ namespace Fargolar
             Waiting = false;
         }
 
-        /// <summary>Beklerken depo ve yük değişir; bilgiler saat başı tazelenir.</summary>
+        /// <summary>While waiting, the depot and the carried load change; the info is refreshed every hour.</summary>
         void OnHourPassed()
         {
             if (Waiting) Refresh();
@@ -73,15 +73,15 @@ namespace Fargolar
             if (Waiting == waiting) return;
             Waiting = waiting;
             MessageLog.Post(waiting ? $"Bekleniyor: {Current.DisplayName}" : "Beklemeye son verildi.");
-            Manager.Refresh(this); // zaman durdurma yeniden hesaplanır
+            Manager.Refresh(this); // the time pause is recalculated
             Refresh();
         }
 
-        /// <summary>Birlik yola ya da ava çıkınca yerleşimden ayrılmış olur; menü kapanır.</summary>
+        /// <summary>When the party sets off travelling or hunting it has left the settlement; the menu closes.</summary>
         void OnPartyStateChanged()
         {
             var p = Party.Instance;
-            if (p.State != PartyState.Bekliyor || p.CurrentSettlement != Current) Close();
+            if (p.State != PartyState.Idle || p.CurrentSettlement != Current) Close();
         }
 
         public void Refresh()
@@ -100,7 +100,7 @@ namespace Fargolar
 
             if (village)
             {
-                bool here = p.CurrentSettlement == s && p.State == PartyState.Bekliyor;
+                bool here = p.CurrentSettlement == s && p.State == PartyState.Idle;
                 sb.AppendLine();
                 sb.AppendLine($"<b>Nüfus:</b> {village.Population} kişi (köyde {village.Residents}, birlikte {p.Members})");
                 sb.AppendLine($"<b>Köy deposu:</b> {village.Food:0} erzak · günde {village.DailyNeed:0} gider");
@@ -144,8 +144,8 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Yerleşimin resmi, en-boy oranı bozulmadan alanı doldurur (background-size: cover), taşan kısım kırpılır.
-        /// VisitImageFocus dikeyde hangi kısmın görüneceğini seçer: 0 alt, 0.5 orta, 1 üst.
+        /// The settlement image fills the area without distorting its aspect ratio (background-size: cover); the overflow is cropped.
+        /// VisitImageFocus picks which part stays visible vertically: 0 bottom, 0.5 middle, 1 top.
         /// </summary>
         void ShowVisitImage(Settlement s)
         {
@@ -159,7 +159,7 @@ namespace Fargolar
 
         void AddOption(string label, Action action, bool enabled)
         {
-            var button = UiKit.Button(options, label, action, "yerlesim__secenek");
+            var button = UiKit.Button(options, label, action, "settlement__option");
             button.SetEnabled(enabled);
         }
     }

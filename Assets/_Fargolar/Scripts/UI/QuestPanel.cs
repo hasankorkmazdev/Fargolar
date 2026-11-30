@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Fargolar
 {
-    /// <summary>Sağdaki görev paneli (quest tracker): o anki görevler madde madde.</summary>
+    /// <summary>Quest panel on the right (quest tracker): the current objectives as a bullet list.</summary>
     public class QuestPanel : HudPanel
     {
         protected override string Title => "Görevler";

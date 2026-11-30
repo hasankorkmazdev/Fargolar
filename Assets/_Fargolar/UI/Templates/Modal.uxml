@@ -1,0 +1,19 @@
+<!--
+    Modal template (Modal.cs). A clone is added to the window layer for each decision.
+    Styling in Theme/Modal.uss. Order is draw order: paper, rolls, title, seal.
+-->
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement class="window-frame" picking-mode="Ignore">
+        <ui:VisualElement name="modal" class="modal">
+            <ui:VisualElement class="modal__paper">
+                <ui:Label name="text" class="modal__text" />
+                <ui:VisualElement name="options" class="modal__options" />
+            </ui:VisualElement>
+            <ui:VisualElement class="modal__roll modal__roll--top" picking-mode="Ignore">
+                <ui:Label name="title" class="modal__title" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="modal__roll modal__roll--bottom" picking-mode="Ignore" />
+            <ui:VisualElement class="modal__seal" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

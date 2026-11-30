@@ -9,9 +9,9 @@ using UnityEngine.EventSystems;
 namespace Fargolar
 {
     /// <summary>
-    /// Geliştirici aracı. Oyun "-otomatikTest klasör" ile başlatılırsa temel akışı
-    /// kendisi oynar (köy menüsü, pencere yığını, av kararı, depo, Granax'a yolculuk, yetenekler), ekran görüntüleri alır
-    /// ve kapanır. Bir denetim tutmazsa "[OtomatikTest] HATA" yazar ve 1 koduyla çıkar. Argüman yoksa hiçbir şey yapmaz.
+    /// Developer tool. If the game is started with "-autotest &lt;folder&gt;", it plays the core flow by itself
+    /// (village menu, window stack, hunt modal, depot, trip to Granax, skills), takes screenshots and quits.
+    /// If a check fails it logs "[AutoTest] FAIL" and exits with code 1. Without the argument it does nothing.
     /// </summary>
     public class AutoTest : MonoBehaviour
     {
@@ -22,12 +22,12 @@ namespace Fargolar
 
         IEnumerator Start()
         {
-            dir = GetArg("-otomatikTest");
+            dir = GetArg("-autotest");
             if (string.IsNullOrEmpty(dir)) yield break;
             Directory.CreateDirectory(dir);
-            Debug.Log("[OtomatikTest] Başladı: " + dir);
+            Debug.Log("[AutoTest] Started: " + dir);
 
-            // Gerçek fare/dokunma testi bozmasın; pencere odakta olmasa da çalışsın.
+            // Real mouse/touch input must not disturb the test; keep running even when the window is not focused.
             if (WorldInput.Instance) WorldInput.Instance.enabled = false;
             Application.runInBackground = true;
 
@@ -39,57 +39,57 @@ namespace Fargolar
             var village = Village.PlayerVillage;
 
             yield return new WaitForSecondsRealtime(1.5f);
-            yield return Shot("baslangic");
+            yield return Shot("start");
 
             hud.SettlementWindow.Show(village.Settlement);
             yield return new WaitForSecondsRealtime(0.4f);
-            yield return Shot("koy");
-            Check(time.IsPaused, "yerleşim menüsü açıkken zaman durmalı");
-            Check(!windows.BlocksWorld, "yerleşim menüsü haritayı kapatmamalı");
+            yield return Shot("village");
+            Check(time.IsPaused, "time should stop while the settlement menu is open");
+            Check(!windows.BlocksWorld, "the settlement menu should not block the map");
 
-            // Yetenekler menünün üstünde; Esc yalnız üsttekini kapatır
+            // Skills on top of the menu; Esc closes only the top one
             hud.SkillsWindow.Open();
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return Shot("menu_ve_yetenekler");
-            Check(windows.Top == hud.SkillsWindow, "son açılan pencere en üstte olmalı");
+            yield return Shot("menu_and_skills");
+            Check(windows.Top == hud.SkillsWindow, "the last opened window should be on top");
             windows.HandleBack();
-            Check(windows.Top == hud.SettlementWindow && time.IsPaused, "Esc yalnız üstteki pencereyi kapatmalı");
+            Check(windows.Top == hud.SettlementWindow && time.IsPaused, "Esc should close only the top window");
 
-            // Av yalnız Hayvan sahasında: köye en yakın av sahasına geç.
+            // Hunting is only possible in a Wildlife field: move to the hunting ground nearest the village.
             var resources = ResourceMap.Instance;
-            bool groundFound = resources && resources.FindNearest(ResourceType.Hayvan, village.Settlement.Position, 8f, out huntPoint);
-            Check(groundFound, "köyün yakınında (8 birim) bir Hayvan sahası olmalı (Fargolar > Kaynak Sahalarını Boya)");
+            bool groundFound = resources && resources.FindNearest(ResourceType.Wildlife, village.Settlement.Position, 8f, out huntPoint);
+            Check(groundFound, "there should be a Wildlife field near the village (within 8 units); paint one with the resource painter (Fargolar menu)");
             if (groundFound) party.TeleportTo(huntPoint);
-            Check(party.CanHunt, "av sahasında ava çıkılabilmeli");
+            Check(party.CanHunt, "the party should be able to hunt in a hunting ground");
 
-            // Karar penceresi: ava çıkma. Kipli; seçilmeden harita tıklanmaz.
+            // Modal: going hunting. It is modal; the map is not clickable until an option is chosen.
             Decisions.StartHunt(party);
-            var dialog = windows.Top as Dialog;
-            Check(dialog != null && windows.BlocksWorld, "ava çıkma karar penceresi açılmalı ve haritayı kapatmalı");
+            var modal = windows.Top as Modal;
+            Check(modal != null && windows.BlocksWorld, "the hunt modal should open and block the map");
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return Shot("av_karari");
-            if (dialog != null)
+            yield return Shot("hunt_modal");
+            if (modal != null)
             {
-                dialog.Cancelable = false;
+                modal.Cancelable = false;
                 windows.HandleBack();
-                Check(windows.Top == dialog, "iptal edilemez karar penceresi Esc ile kapanmamalı");
-                dialog.ChooseForTest(0); // ilk seçenek: "Ava çık" (buton olayı sıraya girer, sonraki karede işlenir)
+                Check(windows.Top == modal, "a non-cancelable modal should not close with Esc");
+                modal.ChooseForTest(0); // first option: "Ava çık" (the button event is queued and handled next frame)
                 yield return null;
                 yield return null;
             }
-            Check(party.State == PartyState.Avda, "kabul edince av başlamalı");
-            Check(!windows.AnyOpen && !time.IsPaused, "ava çıkınca menü kapanmalı, zaman akmalı");
+            Check(party.State == PartyState.Hunting, "accepting should start the hunt");
+            Check(!windows.AnyOpen && !time.IsPaused, "going hunting should close the menu and let time run");
 
             time.SetSpeed(2);
-            yield return WaitWhile(() => party.State == PartyState.Avda, 30f);
-            yield return Shot("av_bitti");
+            yield return WaitWhile(() => party.State == PartyState.Hunting, 30f);
+            yield return Shot("hunt_done");
 
             hud.SettlementWindow.Show(village.Settlement);
             yield return null;
             party.UnloadToVillage(village, 2f);
             hud.SettlementWindow.Refresh();
             yield return new WaitForSecondsRealtime(0.4f);
-            yield return Shot("depo");
+            yield return Shot("depot");
             windows.CloseAll();
 
             var granax = Settlement.All.FirstOrDefault(s => s.Faction == "Granax");
@@ -100,8 +100,8 @@ namespace Fargolar
                 yield return new WaitForSecondsRealtime(1.5f);
                 cam.SetZoom(14f);
                 cam.FocusOn(party.transform.position);
-                yield return Shot("yolda");
-                yield return WaitWhile(() => party.State == PartyState.Yolda, 40f);
+                yield return Shot("traveling");
+                yield return WaitWhile(() => party.State == PartyState.Traveling, 40f);
                 cam.FocusOn(party.transform.position);
                 yield return new WaitForSecondsRealtime(0.4f);
                 yield return Shot("granax");
@@ -110,47 +110,47 @@ namespace Fargolar
 
             hud.SkillsWindow.Open();
             yield return new WaitForSecondsRealtime(0.4f);
-            yield return Shot("yetenekler");
+            yield return Shot("skills");
             windows.CloseAll();
 
             cam.SetZoom(30f);
             yield return new WaitForSecondsRealtime(0.4f);
-            yield return Shot("tum_harita");
+            yield return Shot("full_map");
 
-            // Her yerleşimin haritadaki simgesi ve ziyaret penceresi
+            // Each settlement's map icon and visit window
             var settlements = Settlement.All.ToList();
             for (int i = 0; i < settlements.Count; i++)
             {
                 cam.SetZoom(6f);
                 cam.FocusOn(settlements[i].Position);
                 yield return new WaitForSecondsRealtime(0.3f);
-                yield return Shot($"yerlesim{i + 1}_harita");
+                yield return Shot($"settlement{i + 1}_map");
                 hud.SettlementWindow.Show(settlements[i]);
                 yield return new WaitForSecondsRealtime(0.4f);
-                yield return Shot($"yerlesim{i + 1}_pencere");
+                yield return Shot($"settlement{i + 1}_window");
                 windows.CloseAll();
             }
 
-            // Yürünebilirlik: dağlar ve nehirler yalnız geçit ve köprüden geçilir. Granax'tan Koç'a yol bulunmalı;
-            // dev katmanında geçilmez yerler kırmızı, geçitler sarı, köprüler mavi görünür.
+            // Walkability: mountains and rivers can only be crossed at passes and bridges. A path from Granax to Koç
+            // must exist; the dev overlay shows impassable areas in red, passes in yellow and bridges in blue.
             var koc = Settlement.All.FirstOrDefault(s => s.Faction == "Koç Hanedanlığı");
             if (granax && koc)
             {
-                party.TeleportTo(granax.Position, granax); // dev modundaki Ctrl + tık ile aynı
-                Check(party.CurrentSettlement == granax && party.State == PartyState.Bekliyor, "ışınlanan birlik Granax'ta beklemeli");
+                party.TeleportTo(granax.Position, granax); // same as Ctrl + click in dev mode
+                Check(party.CurrentSettlement == granax && party.State == PartyState.Idle, "the teleported party should be idle in Granax");
                 party.MoveTo(koc);
-                Check(party.State == PartyState.Yolda, "Granax'tan Koç'a yürüyerek yol bulunmalı");
+                Check(party.State == PartyState.Traveling, "a walking path from Granax to Koç should be found");
 
-                // Nehir köprüden geçilirken yol köprünün bir ucundan öbürüne, resmin üstünden gitmeli
+                // When crossing a river by bridge, the path should go from one end of the bridge to the other, over the image
                 var route = party.CurrentPath;
                 Bridge crossed = null;
                 for (int i = 0; route != null && i + 1 < route.Count && !crossed; i++)
                     crossed = Bridge.All.FirstOrDefault(b =>
                         (Vector2.Distance(route[i], b.EndA) < 0.01f && Vector2.Distance(route[i + 1], b.EndB) < 0.01f) ||
                         (Vector2.Distance(route[i], b.EndB) < 0.01f && Vector2.Distance(route[i + 1], b.EndA) < 0.01f));
-                Check(crossed, "Granax-Koç yolu bir köprünün üstünden geçmeli");
+                Check(crossed, "the Granax-Koç path should cross a bridge");
 
-                // Koç dağın içinde: oraya giden yol geçitteki patikayı (haritada oyulmuş yolu) izlemeli
+                // Koç is inside the mountains: the path there should follow the trail in the pass (the road carved into the map)
                 Trail followed = null;
                 int onTrail = 0;
                 foreach (var trail in Trail.All)
@@ -162,23 +162,23 @@ namespace Fargolar
                         followed = trail;
                     }
                 }
-                Check(onTrail >= 3, "Granax-Koç yolu Koç geçidindeki patikadan gitmeli");
+                Check(onTrail >= 3, "the Granax-Koç path should follow the trail through the Koç pass");
                 if (followed)
                 {
                     time.TogglePause();
                     cam.SetZoom(6f);
                     cam.FocusOn(followed.Points[followed.Points.Length / 2]);
                     yield return new WaitForSecondsRealtime(0.3f);
-                    yield return Shot("patika");
+                    yield return Shot("trail");
                     time.TogglePause();
                 }
                 if (crossed)
                 {
-                    time.TogglePause(); // köprüdeki yol çizgisi görünsün diye birlik yürümesin
+                    time.TogglePause(); // keep the party from walking so the path line on the bridge stays visible
                     cam.SetZoom(5f);
                     cam.FocusOn(crossed.Center);
                     yield return new WaitForSecondsRealtime(0.3f);
-                    yield return Shot("kopru_gecisi");
+                    yield return Shot("bridge_crossing");
                     time.TogglePause();
                 }
                 Vector2 mid = (granax.Position + koc.Position) * 0.5f;
@@ -187,12 +187,12 @@ namespace Fargolar
                 yield return null;
                 DevMode.TestAt((Vector2)cam.Cam.WorldToScreenPoint(mid));
                 yield return new WaitForSecondsRealtime(0.4f);
-                yield return Shot("yol_gecitler");
+                yield return Shot("path_passes");
                 DevMode.TestAt(null);
                 party.Stop();
             }
 
-            var bridges = GameObject.Find("Kopruler");
+            var bridges = GameObject.Find("Bridges");
             if (bridges && bridges.transform.childCount > 0)
             {
                 var nearest = bridges.transform.Cast<Transform>()
@@ -200,66 +200,66 @@ namespace Fargolar
                 cam.SetZoom(5f);
                 cam.FocusOn(nearest.position);
                 yield return new WaitForSecondsRealtime(0.3f);
-                yield return Shot("kopru");
+                yield return Shot("bridge");
             }
 
-            // Dev modu: köyün üstünde imleç varmış gibi koordinat kutusu
+            // Dev mode: coordinate box as if the cursor were over the village
             cam.SetZoom(8f);
             cam.FocusOn(village.transform.position);
             yield return null;
             DevMode.TestAt((Vector2)cam.Cam.WorldToScreenPoint(village.transform.position));
             yield return new WaitForSecondsRealtime(0.4f);
-            yield return Shot("dev_modu");
-            DevMode.TestResourceOverlay(ResourceType.Hayvan);
+            yield return Shot("dev_mode");
+            DevMode.TestResourceOverlay(ResourceType.Wildlife);
             DevMode.TestAt((Vector2)cam.Cam.WorldToScreenPoint(huntPoint));
             yield return new WaitForSecondsRealtime(0.4f);
-            yield return Shot("kaynak_hayvan");
+            yield return Shot("resource_wildlife");
             DevMode.TestResourceOverlay(null);
             DevMode.TestAt(null);
 
             yield return UiChecks(hud, party, village, windows, time);
 
-            Check(!windows.AnyOpen && !time.IsPaused, "test sonunda pencere açık ya da zaman durmuş kalmamalı");
-            Debug.Log(failures == 0 ? "[OtomatikTest] Bitti." : $"[OtomatikTest] Bitti, {failures} HATA.");
+            Check(!windows.AnyOpen && !time.IsPaused, "no window should be left open and time should not be paused at the end of the test");
+            Debug.Log(failures == 0 ? "[AutoTest] Done." : $"[AutoTest] Done, {failures} FAILED.");
             Application.Quit(failures == 0 ? 0 : 1);
         }
 
         /// <summary>
-        /// Arayüz denetimleri: saydam kaplar tıklamayı yutmuyor mu, karar penceresi haritaya tıklamayı engelliyor mu,
-        /// buton pencereyi kapatıyor mu; Türkçe harfler ve telefon oranında görünüm (ekran görüntüsü).
+        /// UI checks: transparent containers do not swallow clicks, the modal blocks clicks on the map,
+        /// the button closes the window; Turkish glyphs and the layout at a phone aspect ratio (screenshots).
         /// </summary>
         IEnumerator UiChecks(Hud hud, Party party, Village village, WindowManager windows, GameTime time)
         {
             windows.CloseAll();
             yield return null;
             var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            Check(!IsOverUi(center), "pencere yokken ekranın ortasında arayüz olmamalı (saydam kaplar tıklamayı yutmamalı)");
+            Check(!IsOverUi(center), "with no window open there should be no UI at the screen centre (transparent containers must not swallow clicks)");
 
-            var dialog = Dialog.Show("Ava çık", Decisions.HuntText(party), ("Ava çık", null), ("Vazgeç", null));
+            var modal = Modal.Show("Ava çık", Decisions.HuntText(party), ("Ava çık", null), ("Vazgeç", null));
             yield return new WaitForSecondsRealtime(0.3f);
-            Check(IsOverUi(center), "karar penceresi açıkken EventSystem onu görmeli (haritaya tıklama engellenmeli)");
-            Debug.Log("[OtomatikTest] Ekran ortasında: " +
+            Check(IsOverUi(center), "the EventSystem should see the open modal (clicks on the map must be blocked)");
+            Debug.Log("[AutoTest] At screen centre: " +
                 string.Join(", ", uiHits.Select(h => $"{(h.gameObject ? h.gameObject.name : "?")} ({h.module?.GetType().Name})")));
-            dialog.ChooseForTest(1); // "Vazgeç"
+            modal.ChooseForTest(1); // "Vazgeç" (cancel)
             yield return null;
             yield return null;
-            Check(!windows.AnyOpen && !time.IsPaused, "Vazgeç karar penceresini kapatmalı, zaman akmalı");
-            Check(!IsOverUi(center), "karar penceresi kapanınca tıklama haritaya geçmeli");
+            Check(!windows.AnyOpen && !time.IsPaused, "\"Vazgeç\" should close the modal and let time run");
+            Check(!IsOverUi(center), "after the modal closes, clicks should reach the map");
 
-            // Türkçe harfler: başlık rulodaki yazı tipiyle (FargolarSC), metin LiberationSans
-            Dialog.Show("Ğğ Şş İi ı Çç Öö Üü",
+            // Turkish glyphs: the title uses the roll's font (FargolarSC), the text uses LiberationSans
+            Modal.Show("Ğğ Şş İi ı Çç Öö Üü",
                 "Türkçe harf denemesi: ağaç, şölen, İğdır, ılık, çömlek, üzüm.\nĞŞİIÇÖÜ ğşiıçöü", ("Tamam", null));
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return Shot("turkce_harfler");
+            yield return Shot("turkish_glyphs");
             windows.CloseAll();
 
-            // Telefon oranı (19.5:9, yarı boyda): yerleşim menüsü ve üstünde karar penceresi
+            // Phone aspect ratio (19.5:9, at half size): settlement menu with a modal on top
             Screen.SetResolution(1170, 540, FullScreenMode.Windowed);
             yield return new WaitForSecondsRealtime(1f);
             hud.SettlementWindow.Show(village.Settlement);
-            Dialog.Show("Ava çık", Decisions.HuntText(party), ("Ava çık", null), ("Vazgeç", null));
+            Modal.Show("Ava çık", Decisions.HuntText(party), ("Ava çık", null), ("Vazgeç", null));
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return Shot("telefon");
+            yield return Shot("phone");
             windows.CloseAll();
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
             yield return new WaitForSecondsRealtime(1f);
@@ -267,7 +267,7 @@ namespace Fargolar
 
         readonly List<RaycastResult> uiHits = new List<RaycastResult>();
 
-        /// <summary>Ekran noktasında arayüz var mı; WorldInput'un haritaya tıklamayı engellerken kullandığı yöntem.</summary>
+        /// <summary>Whether there is UI at the screen point; the same method WorldInput uses to block clicks on the map.</summary>
         bool IsOverUi(Vector2 screenPos)
         {
             var es = EventSystem.current;
@@ -281,7 +281,7 @@ namespace Fargolar
         {
             if (ok) return;
             failures++;
-            Debug.LogError("[OtomatikTest] HATA: " + what);
+            Debug.LogError("[AutoTest] FAIL: " + what);
         }
 
         IEnumerator Shot(string name)
@@ -290,7 +290,7 @@ namespace Fargolar
             shotIndex++;
             string path = Path.Combine(dir, $"{shotIndex:00}_{name}.png");
             ScreenCapture.CaptureScreenshot(path);
-            Debug.Log("[OtomatikTest] Ekran görüntüsü: " + path);
+            Debug.Log("[AutoTest] Screenshot: " + path);
             yield return null;
             yield return null;
         }

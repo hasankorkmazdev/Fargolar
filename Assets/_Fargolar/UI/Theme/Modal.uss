@@ -1,0 +1,92 @@
+/*
+ * Parchment-style modal (Templates/Modal.uxml). The paper is the background (9-slice), the rolls are centred on the
+ * top and bottom edges, the title sits on the top roll and the seal on the bottom roll.
+ * Slice borders come from the sprites themselves (Editor/UiImageImporter.cs); only the scale is set here.
+ * Image URLs are in the form UI Builder writes: with a GUID, so they survive moving the file (images in UI/Images/).
+ */
+
+.modal {
+    --ink: rgb(59, 41, 26);
+
+    width: 640px;
+}
+
+.modal__paper {
+    background-image: url("project://database/Assets/_Fargolar/UI/Images/modal_paper.png?fileID=21300000&guid=59c1bb14761eda14a963751fe89b9c4e&type=3#modal_paper");
+    -unity-slice-scale: 0.5px;
+    padding: 52px 48px 71px 48px;
+}
+
+.game-ui .modal__text {
+    font-size: 23px;
+    color: var(--ink);
+    margin-bottom: 14px;
+}
+
+.modal__options {
+    flex-direction: row;
+    margin: 0 -6px;
+}
+
+/* More than two options are stacked vertically (Modal.cs adds this class). */
+.modal__options--vertical {
+    flex-direction: column;
+    margin: 0;
+}
+
+.game-ui .modal__option {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 6px;
+}
+
+.game-ui .modal__options--vertical .modal__option {
+    flex-basis: auto;
+    margin: 0 0 8px 0;
+}
+
+/* The rolls are centred on the top and bottom edges of the paper and stick out 56 units on each side. */
+.modal__roll {
+    position: absolute;
+    left: -56px;
+    right: -56px;
+    height: 64px;
+    background-image: url("project://database/Assets/_Fargolar/UI/Images/modal_roll.png?fileID=21300000&guid=6ef776f2528891443ab1cd6475b4e686&type=3#modal_roll");
+    -unity-slice-scale: 0.39px; /* 64 / 164: roll height on screen / image height */
+}
+
+.modal__roll--top {
+    top: -32px;
+}
+
+.modal__roll--bottom {
+    bottom: -32px;
+}
+
+/* The title sits on the body of the roll, centred both ways; it does not run over the knobs and is cut with "…" if it does not fit. */
+.game-ui .modal__title {
+    position: absolute;
+    left: 84px;
+    right: 84px;
+    top: 0;
+    bottom: 0;
+    -unity-font-definition: url("project://database/Assets/_Fargolar/Fonts/FargolarSC-Regular.ttf?fileID=12800000&guid=a1c866fcc7f340c4d938ba03370cc87f&type=3#FargolarSC-Regular");
+    font-size: 30px;
+    color: var(--ink);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The seal sits on the bottom roll, centred; its centre is 19 units above the bottom edge of the paper. */
+.modal__seal {
+    position: absolute;
+    width: 76px;
+    height: 76px;
+    bottom: -19px;
+    left: 50%;
+    margin-left: -38px;
+    background-image: url("project://database/Assets/_Fargolar/UI/Images/modal_seal.png?fileID=21300000&guid=22474b9b182c3f34893f55a17d2b2b85&type=3#modal_seal");
+    -unity-background-scale-mode: scale-to-fit;
+}

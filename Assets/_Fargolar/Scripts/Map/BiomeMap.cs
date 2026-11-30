@@ -4,20 +4,20 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Dünya haritasının iklim verisi. Maske dokusunun her pikseli bir iklim bölgesidir.
-    /// Haritanın sol alt köşesi bu nesnenin konumudur.
-    /// Hareket, yol bulma ızgarasının hücrelerine göre olur (CellBiome); kural harita üreticisiyle aynıdır.
+    /// Biome data of the world map. Each pixel of the mask texture is one biome.
+    /// The map's bottom-left corner is this object's position.
+    /// Movement follows the cells of the pathfinding grid (CellBiome); the rule matches the map generator.
     /// </summary>
     [DefaultExecutionOrder(-90)]
     public class BiomeMap : MonoBehaviour
     {
         public static BiomeMap Instance { get; private set; }
 
-        [Tooltip("İklim maskesi. Read/Write açık olmalı. Renkler: BiomeTable.")]
+        [Tooltip("Biome mask. Read/Write must be enabled. Colors: BiomeTable.")]
         [SerializeField] Texture2D mask;
-        [Tooltip("Maskede kaç piksel 1 dünya birimine denk gelir.")]
+        [Tooltip("How many mask pixels make up 1 world unit.")]
         [SerializeField] float pixelsPerUnit = 20f;
-        [Tooltip("Yol bulma ızgarasında bir hücre kaç maske pikseli. Harita üreticisi belirler (HaritaBilgisi.json), Kurulum ayarlar.")]
+        [Tooltip("Mask pixels per pathfinding grid cell. Decided by the map generator (MapInfo.json), applied by ProjectSetup.")]
         [SerializeField] int pathCellPixels = 4;
 
         byte[] biomes;
@@ -30,7 +30,7 @@ namespace Fargolar
 
         public GridPathfinder Pathfinder { get; private set; }
 
-        /// <summary>Haritanın dünyadaki alanı. Maskeden hesaplanır; editörde (oyun çalışmazken) de geçerli.</summary>
+        /// <summary>The map's area in world space. Computed from the mask; also valid in the editor (when the game is not running).</summary>
         public Rect WorldRect => mask
             ? new Rect(transform.position, new Vector2(mask.width / pixelsPerUnit, mask.height / pixelsPerUnit))
             : new Rect(transform.position, Vector2.zero);
@@ -53,7 +53,7 @@ namespace Fargolar
             var pixels = mask.GetPixels32();
             biomes = new byte[pixels.Length];
 
-            // Maskede az sayıda renk olduğu için sınıflandırmayı önbelleğe al.
+            // The mask has only a few colors, so cache the classification.
             var cache = new Dictionary<int, byte>();
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -71,9 +71,9 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Bir hücrenin arazisi (harita üreticisindeki hucre_durumu ile aynı kural):
-        /// köprü pikseli varsa Köprü, nehir pikseli varsa Nehir, ortası geçilebilirse o arazi,
-        /// ortası Dağlık ve içinde geçit pikseli varsa Geçit, yoksa ortadaki arazi.
+        /// A cell's terrain (same rule as hucre_durumu in the map generator):
+        /// Bridge if it has a bridge pixel, River if it has a river pixel, the center terrain if that is passable,
+        /// Pass if the center is Mountains and the cell has a pass pixel, otherwise the center terrain.
         /// </summary>
         Biome CellBiomeFromMask(int cx, int cy)
         {
@@ -89,17 +89,17 @@ namespace Fargolar
                 {
                     switch ((Biome)biomes[y * width + x])
                     {
-                        case Biome.Nehir: river = true; break;
-                        case Biome.Kopru: bridge = true; break;
-                        case Biome.Gecit: pass = true; break;
+                        case Biome.River: river = true; break;
+                        case Biome.Bridge: bridge = true; break;
+                        case Biome.Pass: pass = true; break;
                     }
                 }
             }
 
-            if (bridge && center != Biome.Deniz) return Biome.Kopru;
-            if (river) return Biome.Nehir;
+            if (bridge && center != Biome.Sea) return Biome.Bridge;
+            if (river) return Biome.River;
             if (BiomeTable.Passable(center)) return center;
-            if (pass && center == Biome.Daglik) return Biome.Gecit;
+            if (pass && center == Biome.Mountains) return Biome.Pass;
             return center;
         }
 
@@ -119,15 +119,15 @@ namespace Fargolar
                     var b = CellBiomeFromMask(cx, cy);
                     cellBiomes[cy * cellsX + cx] = (byte)b;
                     speeds[cy * cellsX + cx] = BiomeTable.Speed(b);
-                    corridors[cy * cellsX + cx] = b == Biome.Kopru ? GridPathfinder.CorridorBridge
-                        : b == Biome.Gecit ? GridPathfinder.CorridorTrail : (byte)0;
+                    corridors[cy * cellsX + cx] = b == Biome.Bridge ? GridPathfinder.CorridorBridge
+                        : b == Biome.Pass ? GridPathfinder.CorridorTrail : (byte)0;
                 }
             }
 
             Pathfinder = new GridPathfinder(cellsX, cellsY, cell / pixelsPerUnit, transform.position, speeds, corridors);
         }
 
-        /// <summary>Yol bulur; nehir köprünün, dağ geçidi patikanın üstünden geçilir.</summary>
+        /// <summary>Finds a path; rivers are crossed over the bridge, mountain passes along the trail.</summary>
         public List<Vector2> FindPath(Vector2 from, Vector2 to)
         {
             var bridges = new List<Vector2[]>(Bridge.All.Count);
@@ -139,28 +139,28 @@ namespace Fargolar
 
         public bool Contains(Vector2 world) => WorldRect.Contains(world);
 
-        /// <summary>Bu noktadaki hareket arazisi (yol bulma hücresine göre).</summary>
+        /// <summary>Movement terrain at this point (based on the pathfinding cell).</summary>
         public Biome GetBiome(Vector2 world)
         {
             Vector2 local = (world - (Vector2)transform.position) * pixelsPerUnit / pathCellPixels;
             int x = Mathf.FloorToInt(local.x);
             int y = Mathf.FloorToInt(local.y);
-            if (x < 0 || y < 0 || x >= cellsX || y >= cellsY) return Biome.Deniz;
+            if (x < 0 || y < 0 || x >= cellsX || y >= cellsY) return Biome.Sea;
             return (Biome)cellBiomes[y * cellsX + x];
         }
 
-        /// <summary>Maskede bu noktaya boyanmış renk (dev modunda boyamaya yardım için).</summary>
+        /// <summary>The color painted on the mask at this point (helps with painting in dev mode).</summary>
         public Biome GetMaskBiome(Vector2 world)
         {
             Vector2 local = world - (Vector2)transform.position;
             int x = Mathf.FloorToInt(local.x * pixelsPerUnit);
             int y = Mathf.FloorToInt(local.y * pixelsPerUnit);
-            if (x < 0 || y < 0 || x >= width || y >= height) return Biome.Deniz;
+            if (x < 0 || y < 0 || x >= width || y >= height) return Biome.Sea;
             return (Biome)biomes[y * width + x];
         }
 
         /// <summary>
-        /// Dev modu katmanı: geçilmez kara kırmızı, geçit sarı, köprü mavi. Haritanın üstünde, yerleşimlerin altında.
+        /// Dev mode overlay: impassable land red, passes yellow, bridges blue. Above the map, below the settlements.
         /// </summary>
         public void SetWalkOverlay(bool visible)
         {
@@ -177,9 +177,9 @@ namespace Fargolar
             for (int i = 0; i < colors.Length; i++)
             {
                 var b = (Biome)cellBiomes[i];
-                colors[i] = b == Biome.Gecit ? pass
-                    : b == Biome.Kopru ? bridge
-                    : b != Biome.Deniz && !BiomeTable.Passable(b) ? blocked
+                colors[i] = b == Biome.Pass ? pass
+                    : b == Biome.Bridge ? bridge
+                    : b != Biome.Sea && !BiomeTable.Passable(b) ? blocked
                     : new Color32(0, 0, 0, 0);
             }
 
@@ -193,7 +193,7 @@ namespace Fargolar
 
             float cellWorld = pathCellPixels / pixelsPerUnit;
             var sprite = Sprite.Create(tex, new Rect(0, 0, cellsX, cellsY), Vector2.zero, 1f / cellWorld);
-            walkOverlay = new GameObject("YurunebilirlikKatmani");
+            walkOverlay = new GameObject("WalkabilityOverlay");
             walkOverlay.transform.SetParent(transform, false);
             var sr = walkOverlay.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;

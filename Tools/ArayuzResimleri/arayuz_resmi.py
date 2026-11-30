@@ -20,14 +20,14 @@ sys.path.insert(0, os.path.join(KOK, "Tools", "YerlesimResimleri"))
 from yerlesim_resmi import anahtarla, kirp, kucult  # noqa: E402
 
 KAYNAK = os.path.join(KOK, "Tools", "ArayuzResimleri", "kaynak")
-CIKTI = os.path.join(KOK, "Assets", "_Fargolar", "UI", "Resimler")
+CIKTI = os.path.join(KOK, "Assets", "_Fargolar", "UI", "Images")
 
 # Uzun kenar en çok bu kadar piksel: ekranda en büyük görüneceği boydan biraz fazlası.
 BOYUT = {
-    "parsomen_kagit": 1024,
-    "parsomen_rulo": 1024,
-    "buton_ahsap": 512,
-    "muhur": 256,
+    "modal_paper": 1024,
+    "modal_roll": 1024,
+    "modal_button": 512,
+    "modal_seal": 256,
 }
 UZANTILAR = (".png", ".webp", ".jpg", ".jpeg")
 

@@ -3,20 +3,20 @@ using UnityEngine.UIElements;
 namespace Fargolar
 {
     /// <summary>
-    /// Ekran kenarında sürekli duran, yarı saydam bilgi paneli (HUD paneli): görevler, ileride takipteki
-    /// birlikler, olaylar vb. Pencerelerden (<see cref="UiWindow"/>) farkı: oyunu durdurmaz, yığına girmez,
-    /// Esc ile kapanmaz. <see cref="HudColumn.Add{T}"/> ile kurulur; aynı sütundaki paneller alt alta dizilir.
-    /// Başlığa tıklamak paneli katlar/açar. Şablon UI/Pencereler/HudPaneli.uxml; alt sınıf <see cref="Build"/>'de
-    /// içeriği kurar, <see cref="Refresh"/>'te günceller.
+    /// Semi-transparent info panel that stays on the screen edge (HUD panel): quests, later tracked parties,
+    /// events, etc. Unlike windows (<see cref="UiWindow"/>) it does not pause the game, is not on the stack and
+    /// does not close with Esc. Built with <see cref="HudColumn.Add{T}"/>; panels in the same column stack vertically.
+    /// Clicking the title collapses/expands the panel. Template is UI/Templates/HudPanel.uxml; a subclass builds its
+    /// content in <see cref="Build"/> and updates it in <see cref="Refresh"/>.
     /// </summary>
     public abstract class HudPanel
     {
         protected abstract string Title { get; }
-        /// <summary>Kaç milisaniyede bir <see cref="Refresh"/> çağrılır (gerçek zaman). 0: yalnız elle.</summary>
+        /// <summary>How often <see cref="Refresh"/> is called, in milliseconds (real time). 0: manual only.</summary>
         protected virtual long RefreshIntervalMs => 250;
 
         public VisualElement Root { get; private set; }
-        /// <summary>İçeriğin kurulduğu alan: dikey dizili, kenar boşluklu.</summary>
+        /// <summary>Area the content is built in: vertical layout with padding.</summary>
         protected VisualElement Body { get; private set; }
         public bool Collapsed { get; private set; }
 
@@ -26,14 +26,14 @@ namespace Fargolar
         internal void Setup(VisualElement root)
         {
             Root = root;
-            titleLabel = root.Need<Label>("baslik");
-            Body = root.Need("icerik");
-            root.Need("baslik-satiri").RegisterCallback<ClickEvent>(_ => SetCollapsed(!Collapsed));
+            titleLabel = root.Need<Label>("title");
+            Body = root.Need("body");
+            root.Need("header").RegisterCallback<ClickEvent>(_ => SetCollapsed(!Collapsed));
 
             Build();
             UpdateTitle();
             Refresh();
-            // UI Toolkit'in zamanlayıcısı: panel arayüzde durdukça çalışır (MonoBehaviour.Update gerekmez).
+            // UI Toolkit's scheduler: runs as long as the panel is in the UI (no MonoBehaviour.Update needed).
             if (RefreshIntervalMs > 0)
                 root.schedule.Execute(() => { if (!Collapsed) Refresh(); }).Every(RefreshIntervalMs);
         }
@@ -41,7 +41,7 @@ namespace Fargolar
         protected abstract void Build();
         protected virtual void Refresh() { }
 
-        /// <summary>İçeriği hemen günceller (veri değişince olay üzerinden çağrılabilir).</summary>
+        /// <summary>Updates the content immediately (can be called from an event when the data changes).</summary>
         public void RefreshNow() => Refresh();
 
         public void SetCollapsed(bool collapsed)
@@ -51,7 +51,7 @@ namespace Fargolar
             UpdateTitle();
         }
 
-        /// <summary>Başlığı değiştirir (ör. sayı eklemek için).</summary>
+        /// <summary>Changes the title (e.g. to add a count).</summary>
         protected void SetTitle(string text)
         {
             customTitle = text;
@@ -64,14 +64,14 @@ namespace Fargolar
             titleLabel.text = $"{customTitle ?? Title}  <color=#9c917e>{marker}</color>";
         }
 
-        // ---------------------------------------------------------------- İçerik yardımcıları
+        // ---------------------------------------------------------------- Content helpers
 
-        /// <summary>Panel metni için etiket.</summary>
-        protected Label AddText() => UiKit.Label(Body, "", "hud-panel__metin");
+        /// <summary>Label for panel text.</summary>
+        protected Label AddText() => UiKit.Label(Body, "", "hud-panel__text");
 
         /// <summary>
-        /// "• madde" satırı. Uzun satır kayınca alt satır yazının hizasından devam eder (asılı girinti).
-        /// Tamamlanan madde soluk ve üstü çizili görünür.
+        /// "• item" line. When a long line wraps, the next line continues aligned with the text (hanging indent).
+        /// A completed item looks faded and struck through.
         /// </summary>
         public static string Bullet(string text, bool done = false, string detail = null)
         {
@@ -83,8 +83,8 @@ namespace Fargolar
     }
 
     /// <summary>
-    /// Ekranın bir kenarındaki HUD paneli sütunu (UXML'deki "sag-sutun"). Paneller eklendiği sırayla alt alta
-    /// dizilir, sütunun boyu içeriğe göre uzar.
+    /// HUD panel column on one edge of the screen ("right-column" in the UXML). Panels stack vertically in the order
+    /// they are added; the column grows with its content.
     /// </summary>
     public class HudColumn
     {

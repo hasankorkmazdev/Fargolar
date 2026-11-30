@@ -5,24 +5,24 @@ using UnityEngine;
 namespace Fargolar.EditorTools
 {
     /// <summary>
-    /// Kaynak sahası katmanlarının dosyaları: Map/Kaynaklar/{Tür}.png. Gri tonlu PNG, 0 = yok, 255 = tam.
-    /// Boyutu iklim maskesinin yarısıdır (bir piksel ~0.08 dünya birimi). Boyama aracı ve Kurulum kullanır.
+    /// Files of the resource field layers: Map/ResourceFields/{Type}.png. Grayscale PNG, 0 = none, 255 = full.
+    /// Half the size of the climate mask (one pixel ~0.08 world units). Used by the painting tool and ProjectSetup.
     /// </summary>
-    public static class KaynakKatmanlari
+    public static class ResourceLayers
     {
-        public const string Dir = "Assets/_Fargolar/Map/Kaynaklar";
-        const string MaskPath = "Assets/_Fargolar/Map/IklimMaskesi.png";
+        public const string Dir = "Assets/_Fargolar/Map/ResourceFields";
+        const string MaskPath = "Assets/_Fargolar/Map/ClimateMask.png";
 
         public static string PathOf(ResourceType type) => $"{Dir}/{ResourceTable.FileName(type)}.png";
 
-        /// <summary>Yeni katmanın boyutu: iklim maskesinin yarısı.</summary>
+        /// <summary>Size of a new layer: half the climate mask.</summary>
         public static Vector2Int NewLayerSize()
         {
             var mask = AssetDatabase.LoadAssetAtPath<Texture2D>(MaskPath);
             return mask ? new Vector2Int(mask.width / 2, mask.height / 2) : new Vector2Int(1024, 576);
         }
 
-        /// <summary>Eksik katman dosyalarını boş (siyah) oluşturur.</summary>
+        /// <summary>Creates missing layer files as empty (black).</summary>
         public static void EnsureFiles()
         {
             Directory.CreateDirectory(Dir);
@@ -38,7 +38,7 @@ namespace Fargolar.EditorTools
             if (created) AssetDatabase.Refresh();
         }
 
-        /// <summary>Dosyayı doğrudan okur (içe aktarma ayarlarından bağımsız). values[y * width + x], y aşağıdan yukarı.</summary>
+        /// <summary>Reads the file directly (independent of import settings). values[y * width + x], y from bottom to top.</summary>
         public static bool Read(string path, out byte[] values, out int width, out int height)
         {
             values = null;
@@ -87,14 +87,14 @@ namespace Fargolar.EditorTools
     }
 
     /// <summary>
-    /// Map/Kaynaklar klasörüne giren her doku veri olarak içe aktarılır: okunabilir, sıkıştırmasız, mip yok.
-    /// Böylece dosya elle eklense ya da başka programda düzenlense de ayar unutulmaz.
+    /// Every texture in the Map/ResourceFields folder is imported as data: readable, uncompressed, no mips.
+    /// This way the settings are not forgotten even if a file is added by hand or edited in another program.
     /// </summary>
-    class KaynakKatmaniIceAktarma : AssetPostprocessor
+    class ResourceLayerImporter : AssetPostprocessor
     {
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(KaynakKatmanlari.Dir + "/")) return;
+            if (!assetPath.StartsWith(ResourceLayers.Dir + "/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = false;

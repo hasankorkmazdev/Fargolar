@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Fargolar
 {
-    /// <summary>Görev panelindeki bir madde.</summary>
+    /// <summary>One item in the quest panel.</summary>
     public struct Objective
     {
         public string Text;
@@ -10,7 +10,7 @@ namespace Fargolar
         public bool Done;
     }
 
-    /// <summary>Görev panelinde başlık altında toplanan maddeler (ör. "Aşama 1: Hayatta kalma").</summary>
+    /// <summary>Items grouped under a heading in the quest panel (e.g. "Aşama 1: Hayatta kalma").</summary>
     public class ObjectiveGroup
     {
         public string Title;
@@ -18,8 +18,8 @@ namespace Fargolar
     }
 
     /// <summary>
-    /// Oyuncunun o anki görevlerini toplar. Görev sistemi henüz yok; şimdilik köyün gelişim aşaması ve
-    /// ihtiyaçları (GDD: Köy İhtiyaçları) görev olarak gösterilir. Yeni görev kaynakları buraya eklenir.
+    /// Collects the player's current objectives. There is no quest system yet; for now the village's development stage
+    /// and needs (GDD: Köy İhtiyaçları) are shown as objectives. New objective sources are added here.
     /// </summary>
     public static class Objectives
     {

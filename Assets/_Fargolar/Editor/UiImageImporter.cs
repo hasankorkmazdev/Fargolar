@@ -6,26 +6,26 @@ using UnityEngine;
 namespace Fargolar.EditorTools
 {
     /// <summary>
-    /// UI/Resimler altındaki resimleri (Tools/ArayuzResimleri/arayuz_resmi.py yazar) arayüz sprite'ı olarak
-    /// içe aktarır ve 9-slice kenar paylarını koyar; USS'te -unity-slice-* yazılmazsa bu paylar kullanılır.
-    /// Elle ayar gerekmez: resim her eklendiğinde ya da değiştiğinde Unity bunu kendiliğinden çalıştırır.
+    /// Imports the images under UI/Images (written by Tools/ArayuzResimleri/arayuz_resmi.py) as UI sprites
+    /// and sets their 9-slice borders; these borders are used when USS does not set -unity-slice-*.
+    /// No manual setup needed: Unity runs this automatically whenever an image is added or changed.
     /// </summary>
-    class ArayuzResmiAyari : AssetPostprocessor
+    class UiImageImporter : AssetPostprocessor
     {
-        const string Folder = "Assets/_Fargolar/UI/Resimler/";
+        const string Folder = "Assets/_Fargolar/UI/Images/";
 
         /// <summary>
-        /// 9-slice kenar payları, resmin genişliğine/yüksekliğine oranla (sol, alt, sağ, üst).
-        /// Paylar esnemez; aradaki kısım esner. Listede olmayan resim (mühür) hiç esnemez.
+        /// 9-slice borders as a fraction of the image width/height (left, bottom, right, top).
+        /// Borders do not stretch; the part between them does. An image not in the list (the seal) never stretches.
         /// </summary>
         static readonly Dictionary<string, Vector4> Borders = new Dictionary<string, Vector4>
         {
-            ["parsomen_kagit"] = new Vector4(0.12f, 0.12f, 0.12f, 0.12f), // yırtık kenarlar ve lekeler
-            ["parsomen_rulo"] = new Vector4(0.2f, 0f, 0.2f, 0f),           // uçlardaki tokmak, çubuk ve halka
-            ["buton_ahsap"] = new Vector4(0.15f, 0.3f, 0.15f, 0.3f),      // demir çerçeve
+            ["modal_paper"] = new Vector4(0.12f, 0.12f, 0.12f, 0.12f), // torn edges and stains
+            ["modal_roll"] = new Vector4(0.2f, 0f, 0.2f, 0f),           // knobs, rod and ring at the ends
+            ["modal_button"] = new Vector4(0.15f, 0.3f, 0.15f, 0.3f),      // iron frame
         };
 
-        /// <summary>Kurallar değişince sayıyı artır; Unity resimleri yeniden içe aktarır.</summary>
+        /// <summary>Increase this number when the rules change; Unity then reimports the images.</summary>
         public override uint GetVersion() => 1;
 
         void OnPreprocessTexture()
@@ -36,7 +36,7 @@ namespace Fargolar.EditorTools
             ti.textureType = TextureImporterType.Sprite;
             ti.spriteImportMode = SpriteImportMode.Single;
             ti.alphaIsTransparency = true;
-            ti.mipmapEnabled = false; // arayüz ekrana yakın boyda çizilir
+            ti.mipmapEnabled = false; // UI is drawn at close to its native size on screen
             ti.filterMode = FilterMode.Bilinear;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;

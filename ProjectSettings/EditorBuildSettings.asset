@@ -6,7 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/DunyaHaritasi.unity
+    path: Assets/Scenes/WorldMap.unity
     guid: 9bbbf1c76d409134ea0af30d2ee8696c
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

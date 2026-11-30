@@ -1,0 +1,12 @@
+<!--
+    HUD panel template (HudPanel.cs): semi-transparent info panel on the screen edge. Clicking the title collapses/expands it.
+    A clone is added to the column for each panel; the content is built in the HudPanel subclass.
+-->
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement class="hud-panel">
+        <ui:VisualElement name="header" class="hud-panel__header">
+            <ui:Label name="title" class="hud-panel__title" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="body" class="hud-panel__body" />
+    </ui:VisualElement>
+</ui:UXML>

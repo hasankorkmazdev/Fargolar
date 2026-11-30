@@ -3,15 +3,15 @@ using UnityEngine.UIElements;
 
 namespace Fargolar
 {
-    /// <summary>Birlik liderinin yetenekleri ve ilerlemesi (K). Yapı UI/Arayuz.uxml'de ("yetenekler").</summary>
+    /// <summary>Skills and progress of the party leader (K). Structure in UI/GameUI.uxml ("skills").</summary>
     public class SkillsWindow : UiWindow
     {
         readonly Label list;
 
         public SkillsWindow(VisualElement root) : base(root)
         {
-            list = root.Need<Label>("yetenekler-liste");
-            root.Need<Button>("yetenekler-kapat").clicked += Close;
+            list = root.Need<Label>("skills-list");
+            root.Need<Button>("skills-close").clicked += Close;
         }
 
         protected internal override void OnOpened() => Refresh();

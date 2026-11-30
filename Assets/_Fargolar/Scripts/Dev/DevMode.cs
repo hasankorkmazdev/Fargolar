@@ -7,30 +7,30 @@ using UnityEngine.UIElements;
 namespace Fargolar
 {
     /// <summary>
-    /// Geliştirici modu. F3 ile açılır/kapanır (oyun "-dev" ile başlatılırsa açık gelir).
-    /// İmlecin yanında dünya koordinatı, harita oranı (sol üst 0,0; harita üreticideki
-    /// --yerlesim ile aynı) ve arazi görünür. C: koordinatı panoya kopyalar ve günlüğe yazar.
-    /// Haritada geçilmez yerler kırmızı, geçitler sarı, köprüler mavi görünür. Ctrl + tık birliği ışınlar (WorldInput).
-    /// R: kaynak sahalarını sırayla gösterir (Ağaç, Hayvan, ... , kapalı); imleç kutusu oradaki kaynakları da yazar.
-    /// İmleç kutusu UI/Arayuz.uxml'deki "dev-imlec" etiketidir; Hud bu bileşeni kendi nesnesine ekler.
+    /// Developer mode. Toggled with F3 (on from the start if the game is launched with "-dev").
+    /// Next to the cursor it shows the world coordinate, the map ratio (top left is 0,0; same as --yerlesim in the
+    /// map generator) and the terrain. C: copies the coordinate to the clipboard and writes it to the log.
+    /// On the map, impassable areas show in red, passes in yellow, bridges in blue. Ctrl + click teleports the party (WorldInput).
+    /// R: cycles through the resource fields (Wood, Wildlife, ..., off); the cursor box also lists the resources there.
+    /// The cursor box is the "dev-cursor" label in UI/GameUI.uxml; Hud adds this component to its own object.
     /// </summary>
     public class DevMode : MonoBehaviour
     {
         public static bool Active { get; private set; }
 
-        /// <summary>Kutunun imleçten uzaklığı (arayüz birimi; sağa ve aşağı).</summary>
+        /// <summary>Offset of the box from the cursor (UI units; to the right and down).</summary>
         const float CursorOffset = 22f;
         static Vector2? testScreenPos;
-        static int resourceOverlay = -1; // -1 = kapalı, yoksa ResourceType
+        static int resourceOverlay = -1; // -1 = off, otherwise a ResourceType
 
-        /// <summary>Otomatik test için: imleç bu ekran noktasındaymış gibi göster (null = kapat).</summary>
+        /// <summary>For the automated test: behave as if the cursor were at this screen point (null = off).</summary>
         public static void TestAt(Vector2? screenPos)
         {
             testScreenPos = screenPos;
             Active = screenPos.HasValue;
         }
 
-        /// <summary>Otomatik test için: bu kaynağın sahasını göster (null = kapat).</summary>
+        /// <summary>For the automated test: show this resource's field (null = off).</summary>
         public static void TestResourceOverlay(ResourceType? type) => resourceOverlay = type.HasValue ? (int)type.Value : -1;
 
         VisualElement root;
@@ -40,7 +40,7 @@ namespace Fargolar
         void Awake()
         {
             root = GetComponent<Hud>().Root;
-            box = root.Need<Label>("dev-imlec");
+            box = root.Need<Label>("dev-cursor");
             box.Show(false);
 
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dev") >= 0) Active = true;
@@ -52,16 +52,16 @@ namespace Fargolar
             if (kb != null && kb.f3Key.wasPressedThisFrame)
             {
                 Active = !Active;
-                MessageLog.Post(Active ? "Dev modu açık (F3 kapatır, C koordinatı kopyalar, R kaynak sahaları, Ctrl + tık ışınlar)." : "Dev modu kapalı.");
+                MessageLog.Post(Active ? "Dev mode on (F3 turns it off, C copies the coordinate, R resource fields, Ctrl + click teleports)." : "Dev mode off.");
             }
             if (Active && kb != null && kb.rKey.wasPressedThisFrame)
             {
                 resourceOverlay = resourceOverlay + 1 >= ResourceTable.Count ? -1 : resourceOverlay + 1;
-                MessageLog.Post(resourceOverlay < 0 ? "Kaynak sahaları gizlendi." : "Kaynak sahası: " + ResourceTable.Name((ResourceType)resourceOverlay));
+                MessageLog.Post(resourceOverlay < 0 ? "Resource fields hidden." : "Resource field: " + ResourceTable.Name((ResourceType)resourceOverlay));
             }
 
             var map = BiomeMap.Instance;
-            // Kaynak sahası gösterilirken yürünebilirlik katmanı gizlenir; renkler karışmasın.
+            // While a resource field is shown, the walkability overlay is hidden so the colours do not mix.
             if (map) map.SetWalkOverlay(Active && resourceOverlay < 0);
             var resources = ResourceMap.Instance;
             if (resources) resources.ShowOverlay(Active && resourceOverlay >= 0 ? (ResourceType?)resourceOverlay : null);
@@ -82,18 +82,18 @@ namespace Fargolar
             Biome biome = map.GetBiome(w);
             Biome painted = map.GetMaskBiome(w);
             var inv = CultureInfo.InvariantCulture;
-            lastLine = string.Format(inv, "x {0:0.00}  y {1:0.00}  oran {2:0.000},{3:0.000}", w.x, w.y, fx, fy);
+            lastLine = string.Format(inv, "x {0:0.00}  y {1:0.00}  ratio {2:0.000},{3:0.000}", w.x, w.y, fx, fy);
             box.text =
                 string.Format(inv, "x {0:0.00}   y {1:0.00}\n", w.x, w.y) +
-                string.Format(inv, "oran {0:0.000}, {1:0.000}\n", fx, fy) +
-                $"{BiomeTable.Name(biome)} · hız %{BiomeTable.Speed(biome) * 100f:0}" +
-                (painted != biome ? "\nmaskede: " + BiomeTable.Name(painted) : "") +
-                (resources ? "\nkaynak: " + OrDash(resources.Describe(w)) : "");
+                string.Format(inv, "ratio {0:0.000}, {1:0.000}\n", fx, fy) +
+                $"{BiomeTable.Name(biome)} · speed {BiomeTable.Speed(biome) * 100f:0}%" +
+                (painted != biome ? "\nin mask: " + BiomeTable.Name(painted) : "") +
+                (resources ? "\nresources: " + OrDash(resources.Describe(w)) : "");
 
             if (kb != null && kb.cKey.wasPressedThisFrame)
             {
                 GUIUtility.systemCopyBuffer = lastLine;
-                MessageLog.Post("Koordinat kopyalandı: " + lastLine);
+                MessageLog.Post("Coordinate copied: " + lastLine);
             }
 
             PlaceNear(screen.Value);
@@ -102,8 +102,8 @@ namespace Fargolar
         static string OrDash(string s) => string.IsNullOrEmpty(s) ? "—" : s;
 
         /// <summary>
-        /// Kutuyu imlecin sağ altına koyar; ekran kenarına yaklaşınca imlecin öbür yanına geçer.
-        /// Ekran koordinatının kökü sol alt, arayüzünki (panel) sol üst: y ters çevrilir.
+        /// Places the box below and to the right of the cursor; near a screen edge it flips to the other side of the cursor.
+        /// Screen coordinates start at the bottom left, the UI panel's at the top left: y is flipped.
         /// </summary>
         void PlaceNear(Vector2 screenPos)
         {

@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Dağ geçidindeki patika. Harita üreticisi geçidi araziye oyup yolu çizer, noktalarını HaritaBilgisi.json'a
-    /// yazar; Kurulum buradan kurar. Yol bir geçit hücresinden geçerse birlik bu patikanın üstünden yürür.
+    /// The trail through a mountain pass. The map generator carves the pass into the terrain, draws the trail and
+    /// writes its points to MapInfo.json; ProjectSetup builds it from there. If the path goes through a pass cell,
+    /// the party walks along this trail.
     /// </summary>
     public class Trail : MonoBehaviour
     {
@@ -17,7 +18,7 @@ namespace Fargolar
 
         [SerializeField] Vector2[] points = new Vector2[0];
 
-        /// <summary>Patikanın noktaları (dünya birimi), bir uçtan öbürüne.</summary>
+        /// <summary>Points of the trail (world units), from one end to the other.</summary>
         public Vector2[] Points => points;
 
         public void SetPoints(Vector2[] value) => points = value;

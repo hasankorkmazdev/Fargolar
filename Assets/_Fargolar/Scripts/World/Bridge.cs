@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Haritadaki köprü (Kurulum, harita üreticisinin yerleştirdiği köprülerden kurar). Resim nehre dik durur;
-    /// yol bir köprü hücresinden geçerse birlik köprünün bir ucundan öbürüne, tam üstünden yürür.
+    /// A bridge on the map; ProjectSetup builds one for each bridge the map generator placed. The image lies across
+    /// the river; if the path goes through a bridge cell, the party walks right over the bridge from one end to the other.
     /// </summary>
     public class Bridge : MonoBehaviour
     {
@@ -15,7 +15,7 @@ namespace Fargolar
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => all.Clear();
 
-        /// <summary>Köprünün uzunluğu (dünya birimi); resim 1 birim uzunlukta içe aktarılır, ölçek boyu verir.</summary>
+        /// <summary>Length of the bridge (world units); the image is imported 1 unit long and the scale sets the length.</summary>
         public float Length => transform.lossyScale.x;
 
         public Vector2 Center => transform.position;

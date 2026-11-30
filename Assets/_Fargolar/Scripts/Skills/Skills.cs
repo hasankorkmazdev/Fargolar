@@ -3,17 +3,17 @@ using UnityEngine;
 
 namespace Fargolar
 {
-    /// <summary>Yetenekler. Ayrıntı: Docs/Skill.md</summary>
+    /// <summary>Skills. Details: Docs/Skill.md</summary>
     public enum SkillType
     {
-        Avcilik,
-        Hekimlik,
-        Kahyalik,
-        Ticaret,
-        Liderlik,
-        Iliski,
-        YolBulma,
-        Lojistik,
+        Hunting,
+        Medicine,
+        Stewardship,
+        Trade,
+        Leadership,
+        Relations,
+        Pathfinding,
+        Logistics,
     }
 
     public static class SkillInfo
@@ -35,7 +35,7 @@ namespace Fargolar
             "Daha az erzak tüketimi, daha çok yük taşıma",
         };
 
-        // Prototipte etkisi ve deneyim kaynağı olan yetenekler.
+        // Skills that have an effect and an XP source in the prototype.
         static readonly bool[] implemented = { true, false, false, false, false, false, true, true };
 
         public static string Name(SkillType t) => names[(int)t];
@@ -43,11 +43,11 @@ namespace Fargolar
         public static string Description(SkillType t) => descriptions[(int)t];
         public static bool IsImplemented(SkillType t) => implemented[(int)t];
 
-        /// <summary>Bir seviyeye ulaşmak için gereken toplam deneyim.</summary>
+        /// <summary>Total XP needed to reach a level.</summary>
         public static float XpForLevel(int level) => 50f * level * (level + 1) / 2f;
     }
 
-    /// <summary>Bir karakterin yetenekleri. Kullandıkça artar.</summary>
+    /// <summary>A character's skills. They improve with use.</summary>
     [Serializable]
     public class SkillSet
     {

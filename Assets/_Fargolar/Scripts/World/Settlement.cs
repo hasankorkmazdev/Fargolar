@@ -5,12 +5,12 @@ namespace Fargolar
 {
     public enum SettlementType
     {
-        Koy,
-        Sehir,
-        Kale,
+        Village,
+        City,
+        Castle,
     }
 
-    /// <summary>Haritadaki şehir, kale veya köy. Ziyaret menü üzerinden yapılır.</summary>
+    /// <summary>A city, castle or village on the map. Visits happen through a menu.</summary>
     public class Settlement : MonoBehaviour
     {
         static readonly List<Settlement> all = new List<Settlement>();
@@ -20,14 +20,14 @@ namespace Fargolar
         static void ResetStatics() => all.Clear();
 
         [SerializeField] string displayName = "Yerleşim";
-        [SerializeField] SettlementType type = SettlementType.Koy;
+        [SerializeField] SettlementType type = SettlementType.Village;
         [SerializeField] string faction = "Belirlenmedi";
         [SerializeField, TextArea(2, 4)] string description = "";
-        [Tooltip("Tıklamayı yakalayan yarıçap (dünya birimi). 0 = simgenin görünen boyutundan hesaplanır.")]
+        [Tooltip("Radius that catches clicks (world units). 0 = computed from the icon's visible size.")]
         [SerializeField] float clickRadiusOverride;
-        [Tooltip("Ziyaret penceresinin üstündeki resim. Yoksa pencere resimsiz açılır.")]
+        [Tooltip("Image at the top of the visit window. If missing, the window opens without an image.")]
         [SerializeField] Texture2D visitImage;
-        [Tooltip("Resim pencereye sığmazsa hangi kısmı görünsün: 0 alt, 0.5 orta, 1 üst.")]
+        [Tooltip("Which part of the image to show if it does not fit the window: 0 bottom, 0.5 middle, 1 top.")]
         [SerializeField, Range(0f, 1f)] float visitImageFocus = 0.5f;
 
         public string DisplayName => displayName;
@@ -40,12 +40,12 @@ namespace Fargolar
 
         public string TypeName => type switch
         {
-            SettlementType.Koy => "Köy",
-            SettlementType.Sehir => "Şehir",
+            SettlementType.Village => "Köy",
+            SettlementType.City => "Şehir",
             _ => "Kale",
         };
 
-        /// <summary>Tıklama yarıçapı (dünya birimi): elle verilmediyse simgenin görünen yarı boyu.</summary>
+        /// <summary>Click radius (world units): half the icon's visible size unless set by hand.</summary>
         public float ClickRadius { get; private set; }
 
         void Awake() => ClickRadius = clickRadiusOverride > 0f ? clickRadiusOverride : VisibleRadius();
@@ -54,8 +54,8 @@ namespace Fargolar
         void OnDisable() => all.Remove(this);
 
         /// <summary>
-        /// Simgenin saydam olmayan kısmının yarı boyu. Sprite ağı (Tight mesh) yalnız görünen pikselleri
-        /// sarar; resim karesindeki boşluklar sayılmaz. Genişlik ve yüksekliğin ortalaması alınır.
+        /// Half the size of the icon's opaque part. The sprite mesh (Tight mesh) wraps only the visible pixels,
+        /// so empty space in the image rectangle is not counted. Width and height are averaged.
         /// </summary>
         float VisibleRadius()
         {
@@ -71,7 +71,7 @@ namespace Fargolar
             return ((max.x - min.x) * scale.x + (max.y - min.y) * scale.y) * 0.25f;
         }
 
-        /// <summary>Verilen noktaya en yakın yerleşimi döndürür; yakında yoksa null.</summary>
+        /// <summary>Returns the settlement nearest to the given point; null if none is close enough.</summary>
         public static Settlement FindAt(Vector2 world, float extraRadius = 0f)
         {
             Settlement best = null;

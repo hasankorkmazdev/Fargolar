@@ -1,0 +1,325 @@
+/*
+ * Shared styling of the Fargolar UI: colours, font, panels, buttons.
+ * The theme (Fargolar.tss) applies this file to the whole panel; the UXML files have no <Style> of their own.
+ * To preview in UI Builder, pick Fargolar.tss in the theme selector.
+ *
+ * Class names follow BEM (as on the web): block__element--modifier.
+ * Label and button rules start with ".game-ui" so they are more specific than the Unity theme's
+ * .unity-label / .unity-button rules and do not depend on order.
+ */
+
+/* ------------------------------------------------------------------ Root */
+
+.game-ui {
+    --panel: rgba(28, 26, 23, 0.9);
+    --panel-solid: rgb(28, 26, 23);
+    --hud-panel: rgba(18, 15, 13, 0.74);
+    --hud-header: rgba(18, 15, 13, 0.88);
+    --log: rgba(0, 0, 0, 0.5);
+    --backdrop: rgba(0, 0, 0, 0.55);
+    --button: rgb(84, 69, 48);
+    --button-hover: rgb(100, 83, 58);
+    --button-pressed: rgb(66, 54, 37);
+    --button-disabled: rgba(66, 54, 37, 0.5);
+    --button-active: rgb(184, 133, 51);
+    --text: rgb(245, 237, 219);
+    --text-muted: rgb(199, 189, 168);
+    --divider: rgb(184, 133, 51);
+
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    color: var(--text);
+    font-size: 24px;
+}
+
+/* All text uses LiberationSans (TextMeshPro's default in uGUI); the modal title is set separately in Modal.uss. */
+.game-ui .unity-text-element {
+    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/LiberationSans.ttf?fileID=12800000&guid=e3265ab4bf004d28a9537516768c1c75&type=3#LiberationSans");
+    color: var(--text);
+}
+
+.game-ui .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+/* ------------------------------------------------------------------ Button */
+
+.game-ui .unity-button {
+    height: 52px;
+    margin: 0;
+    padding: 0 8px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--button);
+    font-size: 24px;
+    -unity-text-align: middle-center;
+    transition-property: background-color;
+    transition-duration: 0.1s;
+}
+
+.game-ui .unity-button:hover {
+    background-color: var(--button-hover);
+}
+
+.game-ui .unity-button:active,
+.game-ui .unity-button:hover:active {
+    background-color: var(--button-pressed);
+}
+
+.game-ui .unity-button:disabled {
+    opacity: 1;
+    background-color: var(--button-disabled);
+}
+
+/* ------------------------------------------------------------------ Top bar */
+
+.top-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 64px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    background-color: var(--panel);
+}
+
+.game-ui .top-bar__clock {
+    width: 420px;
+    font-size: 28px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+}
+
+.top-bar__speed {
+    flex-direction: row;
+}
+
+.game-ui .top-bar__button {
+    width: 96px;
+    height: 48px;
+    margin: 0 4px;
+}
+
+.game-ui .top-bar__button--active {
+    background-color: var(--button-active);
+}
+
+.game-ui .top-bar__cursor-info {
+    width: 420px;
+    -unity-text-align: middle-right;
+}
+
+/* ------------------------------------------------------------------ Body: left (settlement menu, party), right (HUD) */
+
+/* From below the top bar to the bottom of the screen; a row, so when the settlement menu opens the left column shifts right by itself. */
+.main {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 64px;
+    bottom: 0;
+    flex-direction: row;
+}
+
+.left-column {
+    width: 620px;
+    margin: 0 0 16px 16px;
+    justify-content: flex-end;
+}
+
+.game-ui .log {
+    background-color: var(--log);
+    padding: 14px;
+    margin-bottom: 12px;
+    font-size: 21px;
+}
+
+.party {
+    background-color: var(--panel);
+    padding: 18px;
+}
+
+.game-ui .party__title {
+    font-size: 28px;
+    -unity-font-style: bold;
+    margin-bottom: 10px;
+}
+
+.game-ui .party__text {
+    font-size: 23px;
+    margin-bottom: 10px;
+}
+
+.row {
+    flex-direction: row;
+    margin: 0 -5px;
+}
+
+.game-ui .row__button {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 5px;
+}
+
+.right-column {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 420px;
+}
+
+/* ------------------------------------------------------------------ Settlement menu (left) */
+
+.settlement {
+    width: 560px;
+    flex-shrink: 0;
+    background-color: var(--panel-solid);
+}
+
+.game-ui .settlement__title {
+    padding: 24px;
+    font-size: 36px;
+    -unity-font-style: bold;
+}
+
+/* Edge-to-edge image; takes the space left by the name, text and options (at most 340, at least 160). */
+.settlement__image {
+    flex-basis: 340px;
+    flex-grow: 0;
+    flex-shrink: 1;
+    min-height: 160px;
+    background-size: cover;
+}
+
+.settlement__content {
+    padding: 24px;
+    flex-shrink: 0;
+}
+
+.game-ui .settlement__subtitle {
+    font-size: 19px;
+    -unity-font-style: italic;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+}
+
+.game-ui .settlement__text {
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+/* Clear line separating the info from the options */
+.divider {
+    height: 3px;
+    margin: 8px 0 18px 0;
+    background-color: var(--divider);
+}
+
+.game-ui .settlement__option {
+    margin-bottom: 8px;
+}
+
+/* ------------------------------------------------------------------ Window layer */
+
+.windows {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* Backdrop behind a modal window; shown only directly beneath the topmost modal window. */
+.backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--backdrop);
+}
+
+/* Non-clickable frame that centres windows on the screen. */
+.window-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.window {
+    background-color: var(--panel-solid);
+}
+
+/* ------------------------------------------------------------------ Skills */
+
+.skills {
+    width: 760px;
+    padding: 28px;
+}
+
+.game-ui .skills__title {
+    font-size: 36px;
+    -unity-font-style: bold;
+    margin-bottom: 12px;
+}
+
+.game-ui .skills__hint {
+    font-size: 22px;
+    -unity-font-style: italic;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+}
+
+.game-ui .skills__list {
+    font-size: 24px;
+    margin-bottom: 12px;
+}
+
+/* ------------------------------------------------------------------ HUD panels (right) */
+
+.hud-panel {
+    background-color: var(--hud-panel);
+    margin-bottom: 10px;
+}
+
+.hud-panel__header {
+    flex-direction: row;
+    padding: 8px 16px;
+    background-color: var(--hud-header);
+}
+
+.game-ui .hud-panel__title {
+    flex-grow: 1;
+    font-size: 24px;
+    -unity-font-style: bold;
+}
+
+.hud-panel__body {
+    padding: 16px;
+}
+
+.game-ui .hud-panel__text {
+    font-size: 21px;
+}
+
+/* ------------------------------------------------------------------ Dev mode */
+
+.game-ui .dev-cursor {
+    position: absolute;
+    padding: 10px;
+    background-color: rgba(13, 13, 13, 0.95);
+    font-size: 20px;
+    white-space: nowrap;
+}

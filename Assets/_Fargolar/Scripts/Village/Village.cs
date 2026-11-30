@@ -4,21 +4,21 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Sencer'in köyü: nüfus, erzak deposu ve gelişim aşaması.
-    /// Birlikteki kişiler kendi yüklerinden yer; köydekiler depodan.
+    /// Sencer's village: population, food store and development stage.
+    /// People in the party eat from their own supplies; those in the village eat from the store.
     /// </summary>
     [RequireComponent(typeof(Settlement))]
     public class Village : MonoBehaviour
     {
         public static Village PlayerVillage { get; private set; }
 
-        [Tooltip("Toplam nüfus (birlik dahil). GDD: 25.")]
+        [Tooltip("Total population (party included). GDD: 25.")]
         [SerializeField] int population = 25;
-        [Tooltip("Depodaki erzak. GDD: başlangıçta toplam 175; 9'u birliğin yükünde.")]
+        [Tooltip("Food in the store. GDD: 175 in total at the start; 9 of it is carried by the party.")]
         [SerializeField] float food = 166f;
-        [Tooltip("1 erzak = 1 kişinin 1 günlük yiyeceği.")]
+        [Tooltip("1 food = one person's food for one day.")]
         [SerializeField] float foodPerPersonPerDay = 1f;
-        [Tooltip("Yiyecek ihtiyacının karşılanmış sayılması için deponun yetmesi gereken gün.")]
+        [Tooltip("Number of days the store must last for the food need to count as met.")]
         [SerializeField] float comfortableDays = 7f;
 
         public struct Need
@@ -91,7 +91,7 @@ namespace Fargolar
             return taken;
         }
 
-        /// <summary>Hayatta kalma aşamasının ihtiyaçları (GDD: yiyecek, su, barınma, yakacak).</summary>
+        /// <summary>Needs of the survival stage (GDD: food, water, shelter, fuel).</summary>
         public List<Need> SurvivalNeeds()
         {
             return new List<Need>

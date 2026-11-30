@@ -6,19 +6,19 @@ using UnityEngine;
 namespace Fargolar.EditorTools
 {
     /// <summary>
-    /// Kaynak sahalarını Scene görünümünde haritanın üstüne fırçayla boyama aracı.
-    /// Menü: Fargolar > Kaynak Sahalarını Boya. Sol tık seçili kaynağı boyar, Shift + sol tık (ya da Silgi)
-    /// görünen bütün kaynakları siler, [ ] fırça boyu,
-    /// 1-6 kaynak seçer, Ctrl+Z geri alır. Kaydet'e basınca katmanlar Map/Kaynaklar/*.png olarak yazılır.
+    /// Brush tool for painting resource fields over the map in the Scene view.
+    /// Menu: Fargolar > Paint Resource Fields. Left click paints the selected resource, Shift + left click (or Eraser)
+    /// erases all visible resources, [ ] brush size,
+    /// 1-6 selects a resource, Ctrl+Z undoes. Save writes the layers to Map/ResourceFields/*.png.
     /// </summary>
-    public class KaynakBoyama : EditorWindow
+    public class ResourcePainter : EditorWindow
     {
-        const int SortingOrder = -55; // haritanın (-100) üstünde, yerleşimlerin altında
+        const int SortingOrder = -55; // above the map (-100), below the settlements
         const float MinRadius = 0.1f;
         const float MaxRadius = 8f;
 
-        [SerializeField] KaynakKatmanVerisi[] layers;
-        [SerializeField] ResourceType active = ResourceType.Agac;
+        [SerializeField] ResourceLayerData[] layers;
+        [SerializeField] ResourceType active = ResourceType.Wood;
         [SerializeField] float radius = 1f;
         [SerializeField] bool painting = true;
         [SerializeField] bool erase;
@@ -33,14 +33,14 @@ namespace Fargolar.EditorTools
         bool toolsHiddenByUs;
         bool toolsWereHidden;
 
-        [MenuItem("Fargolar/Kaynak Sahalarını Boya", priority = 30)]
-        static void Open() => GetWindow<KaynakBoyama>();
+        [MenuItem("Fargolar/Paint Resource Fields", priority = 30)]
+        static void Open() => GetWindow<ResourcePainter>();
 
-        // ---------------------------------------------------------------- Yaşam döngüsü
+        // ---------------------------------------------------------------- Lifecycle
 
         void OnEnable()
         {
-            titleContent = new GUIContent("Kaynak Sahaları");
+            titleContent = new GUIContent("Resource Fields");
             minSize = new Vector2(300f, 360f);
             if (visible == null || visible.Length != ResourceTable.Count)
             {
@@ -67,8 +67,8 @@ namespace Fargolar.EditorTools
 
         void OnDestroy()
         {
-            if (AnyDirty() && EditorUtility.DisplayDialog("Kaynak sahaları",
-                    "Kaydedilmemiş boyama var. Kaydedilsin mi?", "Kaydet", "Kaydetme"))
+            if (AnyDirty() && EditorUtility.DisplayDialog("Resource fields",
+                    "There is unsaved painting. Save it?", "Save", "Don't Save"))
                 Save();
             if (layers != null)
                 foreach (var layer in layers)
@@ -77,7 +77,7 @@ namespace Fargolar.EditorTools
 
         void OnPlayModeChanged(PlayModeStateChange change)
         {
-            // Önizleme oyunda da görünürdü; oyun sırasında kaldır.
+            // The preview would also show in play mode; remove it while playing.
             if (change == PlayModeStateChange.ExitingEditMode) DestroyPreview();
         }
 
@@ -89,7 +89,7 @@ namespace Fargolar.EditorTools
             Repaint();
         }
 
-        // ---------------------------------------------------------------- Veri
+        // ---------------------------------------------------------------- Data
 
         bool LayersLoaded()
         {
@@ -109,22 +109,22 @@ namespace Fargolar.EditorTools
 
         void Load()
         {
-            KaynakKatmanlari.EnsureFiles();
+            ResourceLayers.EnsureFiles();
             if (layers != null)
                 foreach (var old in layers)
                     if (old) DestroyImmediate(old);
 
-            layers = new KaynakKatmanVerisi[ResourceTable.Count];
+            layers = new ResourceLayerData[ResourceTable.Count];
             for (int i = 0; i < layers.Length; i++)
             {
                 var type = (ResourceType)i;
-                var layer = CreateInstance<KaynakKatmanVerisi>();
+                var layer = CreateInstance<ResourceLayerData>();
                 layer.hideFlags = HideFlags.DontSave;
                 layer.name = ResourceTable.FileName(type);
                 layer.type = type;
-                if (!KaynakKatmanlari.Read(KaynakKatmanlari.PathOf(type), out layer.values, out layer.width, out layer.height))
+                if (!ResourceLayers.Read(ResourceLayers.PathOf(type), out layer.values, out layer.width, out layer.height))
                 {
-                    var size = KaynakKatmanlari.NewLayerSize();
+                    var size = ResourceLayers.NewLayerSize();
                     layer.width = size.x;
                     layer.height = size.y;
                     layer.values = new byte[size.x * size.y];
@@ -139,23 +139,23 @@ namespace Fargolar.EditorTools
             foreach (var layer in layers)
             {
                 if (!layer || !layer.dirty) continue;
-                string path = KaynakKatmanlari.PathOf(layer.type);
-                KaynakKatmanlari.Write(path, layer.values, layer.width, layer.height);
+                string path = ResourceLayers.PathOf(layer.type);
+                ResourceLayers.Write(path, layer.values, layer.width, layer.height);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 layer.dirty = false;
             }
             AssignToScene();
-            Debug.Log("[Kaynak] Sahalar kaydedildi: " + KaynakKatmanlari.Dir);
+            Debug.Log("[ResourcePainter] Fields saved: " + ResourceLayers.Dir);
         }
 
-        /// <summary>Sahnedeki ResourceMap'in boş katman alanlarını doldurur (Kurulum zaten doldurur; elle kurulmuş sahne için).</summary>
+        /// <summary>Fills the empty layer slots of the ResourceMap in the scene (ProjectSetup already fills them; this is for a hand-built scene).</summary>
         static void AssignToScene()
         {
             var resourceMap = FindFirstObjectByType<ResourceMap>();
             if (!resourceMap) return;
             var so = new SerializedObject(resourceMap);
             var prop = so.FindProperty("layers");
-            var assets = KaynakKatmanlari.LoadAssets();
+            var assets = ResourceLayers.LoadAssets();
             if (prop.arraySize != assets.Length) prop.arraySize = assets.Length;
             for (int i = 0; i < assets.Length; i++)
             {
@@ -165,33 +165,33 @@ namespace Fargolar.EditorTools
             if (so.ApplyModifiedProperties()) EditorSceneManager.MarkSceneDirty(resourceMap.gameObject.scene);
         }
 
-        // ---------------------------------------------------------------- Pencere
+        // ---------------------------------------------------------------- Window
 
         void OnGUI()
         {
             var map = FindFirstObjectByType<BiomeMap>();
             if (!map)
             {
-                EditorGUILayout.HelpBox("Dünya haritası sahnesini aç: " + Kurulum.ScenePath, MessageType.Info);
+                EditorGUILayout.HelpBox("Open the world map scene: " + ProjectSetup.ScenePath, MessageType.Info);
                 return;
             }
             if (EditorApplication.isPlaying)
             {
-                EditorGUILayout.HelpBox("Oyun çalışırken boyanmaz. Oyunda sahaları görmek için F3, sonra R.", MessageType.Info);
+                EditorGUILayout.HelpBox("Painting is disabled while the game is running. To see the fields in game, press F3, then R.", MessageType.Info);
                 return;
             }
             if (!LayersLoaded()) Load();
             EnsurePreview();
 
             EditorGUILayout.HelpBox(
-                "Scene görünümünde: sol tık seçili kaynağı boyar, Shift + sol tık görünen bütün kaynakları siler.\n[ ] fırça boyu, 1-6 kaynak seçer, Ctrl+Z geri alır.",
+                "In the Scene view: left click paints the selected resource, Shift + left click erases all visible resources.\n[ ] brush size, 1-6 selects a resource, Ctrl+Z undoes.",
                 MessageType.None);
 
-            var paintLabel = painting ? "Boyama açık (sahnede seçim yapılmaz)" : "Boyama kapalı";
+            var paintLabel = painting ? "Painting on (no selection in the scene)" : "Painting off";
             painting = GUILayout.Toggle(painting, paintLabel, "Button", GUILayout.Height(26f));
             EditorGUILayout.Space(6f);
 
-            EditorGUILayout.LabelField("Kaynak", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Resource", EditorStyles.boldLabel);
             for (int i = 0; i < ResourceTable.Count; i++)
             {
                 var type = (ResourceType)i;
@@ -209,7 +209,7 @@ namespace Fargolar.EditorTools
                     }
 
                     EditorGUI.BeginDisabledGroup(onlyActive);
-                    bool v = GUILayout.Toggle(visible[i], "Göster", GUILayout.Width(60f));
+                    bool v = GUILayout.Toggle(visible[i], "Show", GUILayout.Width(60f));
                     EditorGUI.EndDisabledGroup();
                     if (v != visible[i])
                     {
@@ -220,33 +220,33 @@ namespace Fargolar.EditorTools
             }
 
             EditorGUILayout.Space(6f);
-            bool only = EditorGUILayout.ToggleLeft("Yalnız seçili kaynağı göster", onlyActive);
+            bool only = EditorGUILayout.ToggleLeft("Show only the selected resource", onlyActive);
             if (only != onlyActive)
             {
                 onlyActive = only;
                 UpdateVisibility();
             }
-            radius = EditorGUILayout.Slider("Fırça yarıçapı (birim)", radius, MinRadius, MaxRadius);
-            erase = GUILayout.Toggle(erase, erase ? "Silgi açık (görünen kaynakları siler)" : "Silgi", "Button", GUILayout.Height(24f));
+            radius = EditorGUILayout.Slider("Brush radius (units)", radius, MinRadius, MaxRadius);
+            erase = GUILayout.Toggle(erase, erase ? "Eraser on (erases visible resources)" : "Eraser", "Button", GUILayout.Height(24f));
 
             EditorGUILayout.Space(10f);
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUI.BeginDisabledGroup(!AnyDirty());
-                if (GUILayout.Button("Kaydet", GUILayout.Height(28f))) Save();
+                if (GUILayout.Button("Save", GUILayout.Height(28f))) Save();
                 EditorGUI.EndDisabledGroup();
-                if (GUILayout.Button("Diskten yükle", GUILayout.Height(28f)) &&
-                    (!AnyDirty() || EditorUtility.DisplayDialog("Kaynak sahaları", "Kaydedilmemiş boyama silinecek.", "Yükle", "Vazgeç")))
+                if (GUILayout.Button("Load from disk", GUILayout.Height(28f)) &&
+                    (!AnyDirty() || EditorUtility.DisplayDialog("Resource fields", "Unsaved painting will be discarded.", "Load", "Cancel")))
                 {
                     Load();
                     SceneView.RepaintAll();
                 }
             }
-            if (GUILayout.Button($"{ResourceTable.Name(active)} katmanını temizle") &&
-                EditorUtility.DisplayDialog("Kaynak sahaları", $"{ResourceTable.Name(active)} sahalarının hepsi silinsin mi? (Ctrl+Z ile geri alınır.)", "Sil", "Vazgeç"))
+            if (GUILayout.Button($"Clear {ResourceTable.Name(active)} layer") &&
+                EditorUtility.DisplayDialog("Resource fields", $"Delete all {ResourceTable.Name(active)} fields? (Can be undone with Ctrl+Z.)", "Delete", "Cancel"))
             {
                 var layer = layers[(int)active];
-                Undo.RegisterCompleteObjectUndo(layer, "Kaynak katmanını temizle");
+                Undo.RegisterCompleteObjectUndo(layer, "Clear resource layer");
                 System.Array.Clear(layer.values, 0, layer.values.Length);
                 layer.dirty = true;
                 RefreshPreview(layer);
@@ -254,7 +254,7 @@ namespace Fargolar.EditorTools
             }
         }
 
-        // ---------------------------------------------------------------- Sahne (fırça)
+        // ---------------------------------------------------------------- Scene (brush)
 
         void OnSceneGUI(SceneView sceneView)
         {
@@ -268,7 +268,7 @@ namespace Fargolar.EditorTools
 
             var e = Event.current;
             int id = GUIUtility.GetControlID(FocusType.Passive);
-            // Varsayılan kontrol bizim olsun: tıklayınca nesne seçilmesin. Alt ile kamera yine döner/kayar.
+            // Make our control the default so clicks do not select objects. Alt still orbits/pans the camera.
             if (e.type == EventType.Layout) HandleUtility.AddDefaultControl(id);
 
             Vector2 world = HandleUtility.GUIPointToWorldRay(e.mousePosition).origin;
@@ -276,13 +276,13 @@ namespace Fargolar.EditorTools
             Color c = ResourceTable.OverlayColor(active);
             Handles.color = eraseNow ? Color.white : c;
             Handles.DrawWireDisc(world, Vector3.forward, radius);
-            Handles.Label(world + new Vector2(radius, radius) * 0.75f, eraseNow ? "Sil: görünenler" : ResourceTable.Name(active));
+            Handles.Label(world + new Vector2(radius, radius) * 0.75f, eraseNow ? "Erase: visible" : ResourceTable.Name(active));
 
             switch (e.type)
             {
                 case EventType.MouseDown when e.button == 0 && !e.alt:
                     GUIUtility.hotControl = id;
-                    Undo.RegisterCompleteObjectUndo(Targets(eraseNow).ToArray(), eraseNow ? "Kaynak silme" : "Kaynak boyama");
+                    Undo.RegisterCompleteObjectUndo(Targets(eraseNow).ToArray(), eraseNow ? "Erase resources" : "Paint resources");
                     lastPaint = world;
                     PaintLine(world, world, eraseNow);
                     e.Use();
@@ -294,8 +294,8 @@ namespace Fargolar.EditorTools
                     break;
                 case EventType.MouseUp when GUIUtility.hotControl == id:
                     GUIUtility.hotControl = 0;
-                    Undo.IncrementCurrentGroup(); // her fırça darbesi ayrı geri alınsın
-                    Repaint(); // pencerede * işareti
+                    Undo.IncrementCurrentGroup(); // undo each brush stroke separately
+                    Repaint(); // the * marker in the window
                     e.Use();
                     break;
                 case EventType.MouseMove:
@@ -313,8 +313,8 @@ namespace Fargolar.EditorTools
         }
 
         /// <summary>
-        /// Boyarken seçili nesnenin taşıma/ölçek tutamaçlarını gizler. Yoksa tutamaçların üstüne (ör. seçili
-        /// Harita'nın köşe ve kenarları, pivotu) tıklamak boyamak yerine nesneyi tutar.
+        /// Hides the move/scale handles of the selected object while painting. Otherwise clicking on the handles
+        /// (e.g. the corners, edges and pivot of the selected Map) grabs the object instead of painting.
         /// </summary>
         void SetToolsHidden(bool hide)
         {
@@ -358,10 +358,10 @@ namespace Fargolar.EditorTools
             SceneView.RepaintAll();
         }
 
-        /// <summary>Boyama yalnız seçili katmana yapılır; silgi o an görünen bütün katmanlardan siler.</summary>
-        List<KaynakKatmanVerisi> Targets(bool eraseNow)
+        /// <summary>Painting affects only the selected layer; the eraser erases from every layer currently shown.</summary>
+        List<ResourceLayerData> Targets(bool eraseNow)
         {
-            var list = new List<KaynakKatmanVerisi>();
+            var list = new List<ResourceLayerData>();
             for (int i = 0; i < layers.Length; i++)
                 if (eraseNow ? IsShown(i) : (int)active == i) list.Add(layers[i]);
             return list;
@@ -369,7 +369,7 @@ namespace Fargolar.EditorTools
 
         bool IsShown(int i) => onlyActive ? (int)active == i : visible[i];
 
-        bool PaintDisc(KaynakKatmanVerisi layer, Vector2 world, byte value)
+        bool PaintDisc(ResourceLayerData layer, Vector2 world, byte value)
         {
             float ppu = layer.width / mapRect.width;
             float px = (world.x - mapRect.xMin) * ppu;
@@ -400,9 +400,9 @@ namespace Fargolar.EditorTools
             return changed;
         }
 
-        // ---------------------------------------------------------------- Önizleme
+        // ---------------------------------------------------------------- Preview
 
-        /// <summary>Katmanları haritanın üstünde yarı saydam gösterir. Sahneye kaydedilmez (HideAndDontSave).</summary>
+        /// <summary>Shows the layers semi-transparent over the map. Not saved with the scene (HideAndDontSave).</summary>
         void EnsurePreview()
         {
             if (previewRoot || EditorApplication.isPlaying) return;
@@ -411,7 +411,7 @@ namespace Fargolar.EditorTools
             Rect r = map.WorldRect;
             if (r.width <= 0f) return;
 
-            previewRoot = new GameObject("KaynakOnizleme") { hideFlags = HideFlags.HideAndDontSave };
+            previewRoot = new GameObject("ResourcePreview") { hideFlags = HideFlags.HideAndDontSave };
             previewRoot.transform.position = new Vector3(r.xMin, r.yMin, 0f);
             previewTex = new Texture2D[ResourceTable.Count];
             previewRenderers = new SpriteRenderer[ResourceTable.Count];
@@ -429,8 +429,8 @@ namespace Fargolar.EditorTools
                 previewTex[i] = tex;
                 RefreshPreview(layer);
 
-                // FullRect şart: varsayılan Tight mesh, sprite kurulduğu andaki dolu piksellerin çevresini çizer;
-                // sonradan boyanan yerler o şeklin dışında kalır ve önizleme yeniden kurulana dek görünmez.
+                // FullRect is required: the default Tight mesh outlines the pixels filled when the sprite is created;
+                // areas painted later fall outside that shape and stay invisible until the preview is rebuilt.
                 var sprite = Sprite.Create(tex, new Rect(0, 0, layer.width, layer.height), Vector2.zero,
                     layer.width / r.width, 0, SpriteMeshType.FullRect);
                 sprite.hideFlags = HideFlags.HideAndDontSave;
@@ -466,7 +466,7 @@ namespace Fargolar.EditorTools
             {
                 if (!previewRenderers[i]) continue;
                 previewRenderers[i].enabled = IsShown(i);
-                // Seçili katman öbürlerinin üstünde
+                // The selected layer is drawn above the others
                 previewRenderers[i].sortingOrder = SortingOrder + ((int)active == i ? 1 : 0);
             }
             SceneView.RepaintAll();
@@ -479,14 +479,14 @@ namespace Fargolar.EditorTools
             SceneView.RepaintAll();
         }
 
-        void RefreshPreview(KaynakKatmanVerisi layer)
+        void RefreshPreview(ResourceLayerData layer)
         {
             if (previewTex == null) return;
             RefreshPreviewBlock(layer, 0, 0, layer.width, layer.height);
             previewTex[(int)layer.type].Apply(false);
         }
 
-        void RefreshPreviewBlock(KaynakKatmanVerisi layer, int x0, int y0, int w, int h)
+        void RefreshPreviewBlock(ResourceLayerData layer, int x0, int y0, int w, int h)
         {
             var tex = previewTex?[(int)layer.type];
             if (!tex) return;

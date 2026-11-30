@@ -4,15 +4,15 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Oyun zamanı. Gerçek zamanlı akar; duraklatılabilir ve hızlandırılabilir.
-    /// Diğer sistemler bu karedeki ilerlemeyi <see cref="DeltaHours"/> ile okur.
+    /// Game time. Flows in real time; can be paused and sped up.
+    /// Other systems read this frame's progress through <see cref="DeltaHours"/>.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public class GameTime : MonoBehaviour
     {
         public static GameTime Instance { get; private set; }
 
-        [Tooltip("1x hızda bir oyun saati kaç gerçek saniye sürer. 2.5 → 1 gün = 60 sn.")]
+        [Tooltip("Real seconds per game hour at 1x speed. 2.5 → 1 day = 60 s.")]
         [SerializeField] float realSecondsPerHour = 2.5f;
         [SerializeField] float[] speeds = { 1f, 3f, 8f };
         [SerializeField] float startHour = 8f;
@@ -29,11 +29,11 @@ namespace Fargolar
         public int Minute => (int)(TotalHours * 60.0 % 60.0);
         public string ClockText => $"Gün {Day} · {Hour:00}:{Minute:00}";
 
-        /// <summary>Her tam oyun saatinde bir kez.</summary>
+        /// <summary>Once per full game hour.</summary>
         public event Action HourPassed;
-        /// <summary>Yeni gün başladığında; parametre yeni günün numarası.</summary>
+        /// <summary>When a new day starts; the parameter is the new day's number.</summary>
         public event Action<int> DayPassed;
-        /// <summary>Hız veya duraklama değiştiğinde.</summary>
+        /// <summary>When the speed or pause state changes.</summary>
         public event Action Changed;
 
         int modalPauses;
@@ -87,7 +87,7 @@ namespace Fargolar
             Changed?.Invoke();
         }
 
-        /// <summary>Menü açıkken zamanı durdurur. Her Push için bir Pop çağrılmalı.</summary>
+        /// <summary>Stops time while a menu is open. Every Push must be matched by a Pop.</summary>
         public void PushModalPause()
         {
             modalPauses++;

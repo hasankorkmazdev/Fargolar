@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Fargolar
 {
-    /// <summary>Oyuncuya gösterilen olay mesajları (av sonucu, varış, uyarılar).</summary>
+    /// <summary>Event messages shown to the player (hunt results, arrivals, warnings).</summary>
     public static class MessageLog
     {
         public static event Action<string> Posted;

@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Fargolar
 {
-    /// <summary>Harita kamerası: kaydırma, yakınlaştırma, birliğe odaklanma. Harita sınırında kalır.</summary>
+    /// <summary>Map camera: panning, zooming, focusing on the party. Stays within the map bounds.</summary>
     [RequireComponent(typeof(Camera))]
     public class CameraController : MonoBehaviour
     {
@@ -11,7 +11,7 @@ namespace Fargolar
 
         [SerializeField] float minSize = 5f;
         [SerializeField] float maxSize = 30f;
-        [Tooltip("Klavyeyle kaydırma hızı (saniyede ekran yüksekliği).")]
+        [Tooltip("Keyboard pan speed (screen heights per second).")]
         [SerializeField] float keyPanSpeed = 0.8f;
         [SerializeField] float zoomStep = 1.15f;
 
@@ -66,8 +66,8 @@ namespace Fargolar
             Clamp();
         }
 
-        /// <summary>İmlecin altındaki nokta sabit kalacak şekilde yakınlaştırır (pozitif = yakın).</summary>
-        /// <summary>Görüntü haritadan geniş olmasın: en uzak yakınlaştırma harita boyutuyla sınırlı.</summary>
+        /// <summary>Zooms while keeping the point under the cursor fixed (positive = zoom in).</summary>
+        /// <summary>The view must not be wider than the map: the furthest zoom-out is limited by the map size.</summary>
         float MaxSize
         {
             get
@@ -104,7 +104,7 @@ namespace Fargolar
         {
             var map = BiomeMap.Instance;
             if (!map) return;
-            if (cam.orthographicSize > MaxSize) cam.orthographicSize = MaxSize; // pencere boyutu değişince
+            if (cam.orthographicSize > MaxSize) cam.orthographicSize = MaxSize; // when the window size changes
 
             Rect r = map.WorldRect;
             float halfH = cam.orthographicSize;

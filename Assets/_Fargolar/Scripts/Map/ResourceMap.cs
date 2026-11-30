@@ -4,9 +4,10 @@ using UnityEngine;
 namespace Fargolar
 {
     /// <summary>
-    /// Kaynak sahaları. Her kaynak türünün bir gri tonlu katmanı (doku) vardır; katman haritanın tamamını kaplar.
-    /// Piksel değeri 0 = kaynak yok, 255 = tam. Şimdilik sahalar düz boyanır (var/yok); ileride ara değerler yoğunluk olur.
-    /// Katmanlar elle boyanır: Fargolar > Kaynak Sahalarını Boya. Haritayla aynı nesnede durur (BiomeMap'in alanını kullanır).
+    /// Resource fields. Each resource type has a grayscale layer (texture) covering the whole map.
+    /// Pixel value 0 = no resource, 255 = full. For now fields are painted flat (present/absent); later,
+    /// in-between values will mean density. The layers are painted by hand (ResourcePainter window).
+    /// Lives on the same object as the map (uses BiomeMap's area).
     /// </summary>
     [DefaultExecutionOrder(-89)]
     [RequireComponent(typeof(BiomeMap))]
@@ -14,7 +15,7 @@ namespace Fargolar
     {
         public static ResourceMap Instance { get; private set; }
 
-        [Tooltip("ResourceType sırasıyla katmanlar. Read/Write açık olmalı (Map/Kaynaklar klasörü kendiliğinden ayarlanır). Boş = o kaynak hiçbir yerde yok.")]
+        [Tooltip("Layers in ResourceType order. Read/Write must be enabled (the Map/ResourceFields folder is set up automatically). Empty = that resource exists nowhere.")]
         [SerializeField] Texture2D[] layers = new Texture2D[ResourceTable.Count];
 
         readonly Layer[] data = new Layer[ResourceTable.Count];
@@ -48,7 +49,7 @@ namespace Fargolar
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Bu noktada kaynağın miktarı: 0 (yok) - 1 (tam).</summary>
+        /// <summary>Amount of the resource at this point: 0 (none) to 1 (full).</summary>
         public float Amount(ResourceType type, Vector2 world)
         {
             var layer = data[(int)type];
@@ -58,7 +59,7 @@ namespace Fargolar
 
         public bool Has(ResourceType type, Vector2 world) => Amount(type, world) > 0f;
 
-        /// <summary>Bu noktadaki kaynaklar.</summary>
+        /// <summary>Resources at this point.</summary>
         public List<ResourceType> At(Vector2 world)
         {
             var list = new List<ResourceType>();
@@ -67,7 +68,7 @@ namespace Fargolar
             return list;
         }
 
-        /// <summary>Bu noktadaki kaynakların adları ("Ağaç, Hayvan"); yoksa boş.</summary>
+        /// <summary>Names of the resources at this point ("Ağaç, Hayvan"); empty if none.</summary>
         public string Describe(Vector2 world)
         {
             var list = At(world);
@@ -76,7 +77,7 @@ namespace Fargolar
             return string.Join(", ", names);
         }
 
-        /// <summary>En yakın kaynak sahası pikselinin ortası (kuş uçuşu, en çok maxDistance birim).</summary>
+        /// <summary>Center of the nearest resource field pixel (straight-line distance, at most maxDistance units).</summary>
         public bool FindNearest(ResourceType type, Vector2 from, float maxDistance, out Vector2 point)
         {
             point = from;
@@ -111,9 +112,9 @@ namespace Fargolar
             return x >= 0 && y >= 0 && x < layer.Width && y < layer.Height;
         }
 
-        // ---------------------------------------------------------------- Dev modu
+        // ---------------------------------------------------------------- Dev mode
 
-        /// <summary>Dev modu katmanı: yalnız verilen kaynağın sahası renkli görünür (null = hepsi kapalı).</summary>
+        /// <summary>Dev mode overlay: only the given resource's field is shown in color (null = all hidden).</summary>
         public void ShowOverlay(ResourceType? type)
         {
             for (int i = 0; i < ResourceTable.Count; i++)
@@ -144,11 +145,11 @@ namespace Fargolar
 
             Rect r = biomeMap.WorldRect;
             var sprite = Sprite.Create(tex, new Rect(0, 0, layer.Width, layer.Height), Vector2.zero, layer.Width / r.width);
-            var go = new GameObject("KaynakKatmani_" + ResourceTable.FileName(type));
+            var go = new GameObject("ResourceOverlay_" + ResourceTable.FileName(type));
             go.transform.SetParent(transform, false);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.sortingOrder = -55; // haritanın üstünde, yürünebilirlik katmanının altında
+            sr.sortingOrder = -55; // above the map, below the walkability overlay
             var mapRenderer = GetComponent<SpriteRenderer>();
             if (mapRenderer) sr.sharedMaterial = mapRenderer.sharedMaterial;
             return go;

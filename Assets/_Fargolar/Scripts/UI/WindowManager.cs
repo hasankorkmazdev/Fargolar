@@ -5,53 +5,53 @@ using UnityEngine.UIElements;
 namespace Fargolar
 {
     /// <summary>
-    /// Pencereleri yığın olarak yönetir: son açılan en üstte. Kipli (modal) pencere açıkken arkası kararır,
-    /// harita girdisi kapanır; zaman durduran bir pencere açık kaldıkça zaman durur.
-    /// Esc / geri tuşu ya da karartmaya tıklamak en üstteki pencereyi kapatır (pencere izin veriyorsa).
-    /// Karartma ve ortadaki pencereler UXML'deki pencere katmanındadır ("pencereler").
+    /// Manages windows as a stack: the last one opened is on top. While a modal window is open the backdrop
+    /// darkens what is behind it and map input is blocked; time stays paused as long as a time-pausing window is open.
+    /// Esc / the back button or clicking the backdrop closes the top window (if the window allows it).
+    /// The backdrop and the centred windows live in the window layer of the UXML ("windows").
     /// </summary>
     public class WindowManager
     {
         public static WindowManager Instance { get; private set; }
 
-        readonly List<UiWindow> stack = new List<UiWindow>(); // sondaki en üstte
-        readonly VisualElement dimmer;
+        readonly List<UiWindow> stack = new List<UiWindow>(); // last one is on top
+        readonly VisualElement backdrop;
         bool holdingPause;
 
-        /// <summary>Karar pencerelerinin eklendiği katman.</summary>
+        /// <summary>Layer that modals are added to.</summary>
         public VisualElement Layer { get; }
-        /// <summary>Karar penceresi şablonu (UI/Pencereler/KararPenceresi.uxml).</summary>
-        public VisualTreeAsset DialogTemplate { get; }
+        /// <summary>Modal template (UI/Templates/Modal.uxml).</summary>
+        public VisualTreeAsset ModalTemplate { get; }
 
         public UiWindow Top => stack.Count > 0 ? stack[stack.Count - 1] : null;
         public bool AnyOpen => stack.Count > 0;
 
-        /// <summary>Açık bir kipli pencere varsa harita tıklanmaz.</summary>
+        /// <summary>The map is not clickable while a modal window is open.</summary>
         public bool BlocksWorld
         {
             get
             {
                 foreach (var w in stack)
-                    if (w.Modal) return true;
+                    if (w.IsModal) return true;
                 return false;
             }
         }
 
-        /// <summary>Bir pencere açılınca, kapanınca ya da öne gelince.</summary>
+        /// <summary>When a window opens, closes or is brought to front.</summary>
         public event Action Changed;
 
-        public WindowManager(VisualElement layer, VisualElement dimmer, VisualTreeAsset dialogTemplate)
+        public WindowManager(VisualElement layer, VisualElement backdrop, VisualTreeAsset modalTemplate)
         {
             Instance = this;
             Layer = layer;
-            DialogTemplate = dialogTemplate;
-            this.dimmer = dimmer;
-            dimmer.Show(false);
-            // Basıp aynı yerde bırakmak tıklamadır; yalnız karartmanın kendisine yapılanı say.
-            dimmer.RegisterCallback<ClickEvent>(OnDimmerClick);
+            ModalTemplate = modalTemplate;
+            this.backdrop = backdrop;
+            backdrop.Show(false);
+            // Pressing and releasing in the same place is a click; only count clicks on the backdrop itself.
+            backdrop.RegisterCallback<ClickEvent>(OnBackdropClick);
         }
 
-        /// <summary>Arayüz kapanırken: pencereleri kapatır, tuttuğu zaman durdurmasını bırakır.</summary>
+        /// <summary>When the UI shuts down: closes the windows and releases the time pause it holds.</summary>
         public void Dispose()
         {
             CloseAll();
@@ -59,7 +59,7 @@ namespace Fargolar
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Pencereyi yöneticiye bağlar; kapalı başlar.</summary>
+        /// <summary>Attaches the window to the manager; it starts closed.</summary>
         public T Add<T>(T window) where T : UiWindow
         {
             window.Attach(this);
@@ -68,7 +68,7 @@ namespace Fargolar
 
         public bool IsOpen(UiWindow window) => stack.Contains(window);
 
-        /// <summary>Açar; zaten açıksa öne getirir.</summary>
+        /// <summary>Opens the window; if it is already open, brings it to front.</summary>
         public void Open(UiWindow window)
         {
             if (window == null) return;
@@ -94,7 +94,7 @@ namespace Fargolar
             Arrange();
         }
 
-        /// <summary>Açık bir pencerenin davranışı (örn. PausesTime) değişince çağrılır.</summary>
+        /// <summary>Called when the behaviour of an open window (e.g. PausesTime) changes.</summary>
         public void Refresh(UiWindow window)
         {
             if (IsOpen(window)) Arrange();
@@ -106,8 +106,8 @@ namespace Fargolar
         }
 
         /// <summary>
-        /// Esc / geri tuşu. En üstteki pencere izin veriyorsa kapanır. Açık pencere varsa tuş
-        /// harcanmış sayılır (true); yoksa false döner ve tuş başka işe kullanılabilir.
+        /// Esc / back button. The top window closes if it allows it. If any window is open the key counts
+        /// as consumed (true); otherwise returns false and the key can be used for something else.
         /// </summary>
         public bool HandleBack()
         {
@@ -117,9 +117,9 @@ namespace Fargolar
             return true;
         }
 
-        void OnDimmerClick(ClickEvent e)
+        void OnBackdropClick(ClickEvent e)
         {
-            if (e.target != dimmer) return;
+            if (e.target != backdrop) return;
             var target = TopModal();
             if (target != null && target.CloseOnOutsideClick) Close(target);
         }
@@ -127,14 +127,14 @@ namespace Fargolar
         UiWindow TopModal()
         {
             for (int i = stack.Count - 1; i >= 0; i--)
-                if (stack[i].Modal) return stack[i];
+                if (stack[i].IsModal) return stack[i];
             return null;
         }
 
         /// <summary>
-        /// Çizim sırasını yığına uydurur, karartmayı en üstteki kipli pencerenin hemen arkasına koyar.
-        /// Yalnız pencere katmanındaki (üst üste duran) pencerelerin sırası değişir: akış içindeki bir pencerenin
-        /// (soldaki yerleşim menüsü) kardeş sırası flexbox'ta konumunu da belirler, ona dokunulmaz.
+        /// Matches the draw order to the stack and puts the backdrop right behind the topmost modal window.
+        /// Only windows in the window layer (stacked on top of each other) are reordered: for a window in the layout
+        /// flow (the settlement menu on the left) the sibling order also sets its flexbox position, so it is left alone.
         /// </summary>
         void Arrange()
         {
@@ -145,8 +145,8 @@ namespace Fargolar
                 if (w.Root.parent == Layer) w.Root.BringToFront();
                 pause |= w.PausesTime;
             }
-            dimmer.Show(topModal != null);
-            if (topModal != null && topModal.Root.parent == dimmer.parent) dimmer.PlaceBehind(topModal.Root);
+            backdrop.Show(topModal != null);
+            if (topModal != null && topModal.Root.parent == backdrop.parent) backdrop.PlaceBehind(topModal.Root);
             SetPause(pause);
             Changed?.Invoke();
         }
